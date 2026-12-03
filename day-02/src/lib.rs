@@ -15,8 +15,9 @@
 //! ```text
 //! cargo test -p day-02
 //! ```
+use serde::Serialize;
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum Behaviour {
     Nice,
     Naughty,
@@ -24,7 +25,7 @@ pub enum Behaviour {
 }
 
 /// What goes in the sack. Every child gets something!
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum Gift {
     Teddy,
     Socks,
@@ -34,13 +35,21 @@ pub enum Gift {
 /// One child on the list.
 ///
 /// TODO: add three public fields: name, town, and behaviour
-#[derive(Debug, Clone, PartialEq)]
-pub struct Child {}
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Child {
+    pub name: String,
+    pub town: String,
+    pub behaviour: Behaviour,
+}
 
 impl Behaviour {
     /// Describe a behaviour in words, for the new list
     pub fn describe(&self) -> String {
-        todo!("describe {self:?}")
+        match self {
+            Behaviour::Nice => "nice".to_string(),
+            Behaviour::Naughty => "naughty".to_string(),
+            Behaviour::Complicated { reason } => format!("complicated: {}", reason.to_string()),
+        }
     }
 }
 
@@ -49,7 +58,11 @@ impl Child {
     ///
     /// `name` and `town` come in as `&str`, but the struct stores `String`s.
     pub fn new(name: &str, town: &str, behaviour: Behaviour) -> Child {
-        todo!("make a child called {name} from {town} who is {behaviour:?}")
+        return Child {
+            name: name.to_string(),
+            town: town.to_string(),
+            behaviour: behaviour,
+        };
     }
 
     /// The record from Day 1: `"name: {name}, town: {town}"`.
