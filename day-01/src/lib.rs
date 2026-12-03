@@ -53,6 +53,9 @@ pub fn clean_name(raw: &str) -> String {
     for word in raw.split_whitespace() {
         res = format!("{res} {}", capitalise(word));
     }
+    if res.len() == 0 {
+        return "Unknown".to_string();
+    }
 
     return res.trim().to_string();
 }
@@ -68,18 +71,11 @@ pub fn clean_name(raw: &str) -> String {
 ///
 /// `"Love, zoë may from Tromsø"` gives `"Zoë May"`.
 pub fn extract_name(sign_off: &str) -> String {
-    if let Some((preff, suff)) = sign_off.trim_prefix("Love,").rsplit_once("from") {
-        clean_name(preff)
-    } else {
-        let tmp = clean_name(sign_off.trim_prefix("Love,"));
-        if tmp != "" {
-            tmp
-        } else {
-            "Unknown".to_string()
-        }
+    match sign_off.rsplit_once("from") {
+        None => clean_name(sign_off.trim_prefix("Love,")),
+        Some((preff, _)) => clean_name(preff.trim_prefix("Love,")),
     }
 }
-
 /// Read a whole letter and pull out who it's from.
 ///
 /// The sign-off is the last line of the letter that isn't blank.
@@ -88,5 +84,8 @@ pub fn extract_name(sign_off: &str) -> String {
 /// A letter ending `"Love, zoë may from Tromsø"` gives
 /// `"name: Zoë May, town: Tromsø"`.
 pub fn read_letter(letter: &str) -> String {
-    todo!("read the letter {letter:?}")
+    match letter.trim().split("\n").last() {
+        None => "".to_string(),
+        Some(tmp) => make_record(&extract_name(tmp), &extract_town(tmp)),
+    }
 }
