@@ -51,8 +51,9 @@ pub fn capitalise(word: &str) -> String {
 pub fn clean_name(raw: &str) -> String {
     let mut res = String::new();
     for word in raw.split_whitespace() {
-        res = format!("{res} {}", capitalise(word.trim()));
+        res = format!("{res} {}", capitalise(word));
     }
+
     return res.trim().to_string();
 }
 
@@ -67,7 +68,16 @@ pub fn clean_name(raw: &str) -> String {
 ///
 /// `"Love, zoë may from Tromsø"` gives `"Zoë May"`.
 pub fn extract_name(sign_off: &str) -> String {
-    todo!("find the name in {sign_off:?}")
+    if let Some((preff, suff)) = sign_off.trim_prefix("Love,").rsplit_once("from") {
+        clean_name(preff)
+    } else {
+        let tmp = clean_name(sign_off.trim_prefix("Love,"));
+        if tmp != "" {
+            tmp
+        } else {
+            "Unknown".to_string()
+        }
+    }
 }
 
 /// Read a whole letter and pull out who it's from.
