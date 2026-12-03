@@ -34,7 +34,7 @@ pub fn capitalise(word: &str) -> String {
     let mut tmp = word.chars();
     match tmp.next() {
         None => String::new(),
-        Some(res) => res.to_uppercase().collect::<String>() + tmp.as_str(),
+        Some(res) => res.to_uppercase().collect::<String>() + &tmp.as_str().to_lowercase(),
     }
 }
 
@@ -51,9 +51,9 @@ pub fn capitalise(word: &str) -> String {
 pub fn clean_name(raw: &str) -> String {
     let mut res = String::new();
     for word in raw.split_whitespace() {
-        res = format!("{res} + {}", capitalise(word));
+        res = format!("{res} {}", capitalise(word.trim()));
     }
-    return res;
+    return res.trim().to_string();
 }
 
 /// Find the child's name in a sign-off like `"Love, zoë may from Tromsø"`.
