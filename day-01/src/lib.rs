@@ -31,7 +31,11 @@ pub fn extract_town(sign_off: &str) -> String {
 ///
 /// `"zOË"` becomes `"Zoë"`. An empty word stays empty.
 pub fn capitalise(word: &str) -> String {
-    return format!("{}", "hi");
+    let mut tmp = word.chars();
+    match tmp.next() {
+        None => String::new(),
+        Some(res) => res.to_uppercase().collect::<String>() + tmp.as_str(),
+    }
 }
 
 /// Tidy up a child's name.
@@ -45,7 +49,11 @@ pub fn capitalise(word: &str) -> String {
 /// Notice the types: we *borrow* the messy text (`&str`) and hand back a
 /// brand new, *owned* `String` that we built ourselves.
 pub fn clean_name(raw: &str) -> String {
-    todo!("tidy up {raw:?}")
+    let mut res = String::new();
+    for word in raw.split_whitespace() {
+        res = format!("{res} + {}", capitalise(word));
+    }
+    return res;
 }
 
 /// Find the child's name in a sign-off like `"Love, zoë may from Tromsø"`.
