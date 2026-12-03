@@ -53,10 +53,6 @@ pub fn clean_name(raw: &str) -> String {
     for word in raw.split_whitespace() {
         res = format!("{res} {}", capitalise(word));
     }
-    if res.len() == 0 {
-        return "Unknown".to_string();
-    }
-
     return res.trim().to_string();
 }
 
@@ -71,10 +67,23 @@ pub fn clean_name(raw: &str) -> String {
 ///
 /// `"Love, zoë may from Tromsø"` gives `"Zoë May"`.
 pub fn extract_name(sign_off: &str) -> String {
-    match sign_off.rsplit_once("from") {
-        None => clean_name(sign_off.trim_prefix("Love,")),
-        Some((preff, _)) => clean_name(preff.trim_prefix("Love,")),
-    }
+    let mut tmp = sign_off.trim();
+    tmp = match tmp.strip_prefix("Love,") {
+        None => tmp,
+        Some(suff) => suff,
+    };
+
+    tmp = match tmp.rsplit_once("from") {
+        None => tmp,
+        Some((suff, _)) => suff,
+    };
+
+    let res = clean_name(tmp);
+    if res.is_empty() {
+        return "Unknown".to_string();
+    };
+
+    return res;
 }
 /// Read a whole letter and pull out who it's from.
 ///
