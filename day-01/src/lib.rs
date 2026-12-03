@@ -12,7 +12,7 @@
 
 /// Write a tidy record for the new system: `"name: {name}, town: {town}"`.
 pub fn make_record(name: &str, town: &str) -> String {
-    todo!("make a record for {name} in {town}")
+    return format!("name: {name}, town: {town}");
 }
 
 /// Find the town in a sign-off like `"Love, Ada from Tromsø"`.
@@ -20,14 +20,18 @@ pub fn make_record(name: &str, town: &str) -> String {
 /// - The town is whatever comes after the *last* `" from "`, with spaces trimmed.
 /// - If there's no `" from "` at all, return `"Unknown"`.
 pub fn extract_town(sign_off: &str) -> String {
-    todo!("find the town in {sign_off:?}")
+    if let Some((_pref, suff)) = sign_off.rsplit_once("from") {
+        suff.trim().to_string()
+    } else {
+        "Unknown".to_string()
+    }
 }
 
 /// Capitalise one word: first letter uppercase, the rest lowercase.
 ///
 /// `"zOË"` becomes `"Zoë"`. An empty word stays empty.
 pub fn capitalise(word: &str) -> String {
-    todo!("capitalise {word:?}")
+    return format!("{}", "hi");
 }
 
 /// Tidy up a child's name.
