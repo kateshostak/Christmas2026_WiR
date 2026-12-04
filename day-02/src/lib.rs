@@ -15,7 +15,11 @@
 //! ```text
 //! cargo test -p day-02
 //! ```
+use std::num::FpCategory::Nan;
+
 use serde::Serialize;
+
+use crate::Behaviour::{Complicated, Naughty, Nice};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum Behaviour {
@@ -67,7 +71,7 @@ impl Child {
 
     /// The record from Day 1: `"name: {name}, town: {town}"`.
     pub fn record(&self) -> String {
-        todo!("make a record for {self:?}")
+        return format!("name: {}, town: {}", self.name, self.town);
     }
 
     /// Juniper's gift rules:
@@ -78,11 +82,15 @@ impl Child {
     ///
     /// Use a `match` on `self.behaviour`.
     pub fn gift(&self) -> Gift {
-        todo!("choose a gift for {self:?}")
+        match self.behaviour {
+            Behaviour::Nice => Gift::Teddy,
+            Behaviour::Naughty => Gift::Socks,
+            Behaviour::Complicated { reason: _ } => Gift::Book,
+        }
     }
 
     /// Save this child as JSON for the new system, using `serde_json`.
     pub fn to_json(&self) -> String {
-        todo!("turn {self:?} into JSON")
+        return serde_json::to_string(self).expect("");
     }
 }
