@@ -135,15 +135,8 @@ pub struct Delivery {
 /// Look at the csv crate's docs to find out how. Use `.expect("...")` if
 /// something gives you back a `Result`. We'll handle errors properly on Day 6.
 pub fn load_addresses(data: &str) -> Vec<AddressEntry> {
-    let mut res: Vec<AddressEntry> = Vec::new();
-
     let mut rdr = csv::Reader::from_reader(data.as_bytes());
-    for r in rdr.deserialize() {
-        let adr: AddressEntry = r.expect("msg");
-        res.push(adr);
-    }
-
-    res
+    rdr.deserialize().map(|r| r.expect("")).collect()
 }
 
 /// Read the chimney record from the text of a CSV file.
@@ -151,15 +144,8 @@ pub fn load_addresses(data: &str) -> Vec<AddressEntry> {
 /// The header is `address,chimney_width_cm`, and every line after that is
 /// one `ChimneyEntry`.
 pub fn load_chimneys(data: &str) -> Vec<ChimneyEntry> {
-    let mut res: Vec<ChimneyEntry> = Vec::new();
-
     let mut rdr = csv::Reader::from_reader(data.as_bytes());
-    for r in rdr.deserialize() {
-        let chm: ChimneyEntry = r.expect("msg");
-        res.push(chm);
-    }
-
-    res
+    rdr.deserialize().map(|r| r.expect("")).collect()
 }
 
 /// Find a child's address in the reference book.
@@ -167,13 +153,9 @@ pub fn load_chimneys(data: &str) -> Vec<ChimneyEntry> {
 /// The name **and** the town must both match: there's more than one Sam!
 /// If there's no match, return `None`.
 pub fn find_address(book: &[AddressEntry], name: &str, town: &str) -> Option<String> {
-    for adr in book {
-        if (adr.name == name) & (adr.town == town) {
-            return Some(adr.address.to_string());
-        }
-    }
-
-    None
+    book.iter()
+        .find(|a| a.name == name && a.town == town)
+        .map(|a| a.address.clone())
 }
 
 /// How wide is the chimney at this address?
@@ -183,14 +165,10 @@ pub fn find_address(book: &[AddressEntry], name: &str, town: &str) -> Option<Str
 /// - the address isn't in the chimney record at all, or
 /// - it is, but its `chimney_width_cm` is `None` because it has no chimney.
 pub fn chimney_width(records: &[ChimneyEntry], address: &str) -> Option<u32> {
-    for r in records {
-        if let Some(w) = r.chimney_width_cm {
-            if address == r.address {
-                return Some(w);
-            }
-        }
-    }
-    None
+    records
+        .iter()
+        .find(|r| r.address == address)
+        .and_then(|r| r.chimney_width_cm)
 }
 
 /// Can this present go down the chimney?
