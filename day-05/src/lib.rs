@@ -16,7 +16,7 @@
 //!
 //! The data lives in two files in the `data/` folder. Open them and have a look!
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// The kinds of gift the Workshop makes. The same as Day 4.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -82,7 +82,7 @@ impl Present {
 
     /// How wide this present is, in centimetres: the width of its gift.
     pub fn width(&self) -> u32 {
-        todo!("how wide is {self:?}?")
+        self.gift.width_cm
     }
 }
 
@@ -90,7 +90,7 @@ impl Present {
 ///
 /// TODO: the csv crate needs to be able to fill this in from a row of the
 /// file. What does it need?
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct AddressEntry {
     pub name: String,
     pub town: String,
@@ -104,7 +104,7 @@ pub struct AddressEntry {
 /// becomes `None`.
 ///
 /// TODO: the same as `AddressEntry`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct ChimneyEntry {
     pub address: String,
     pub chimney_width_cm: Option<u32>,
@@ -135,7 +135,8 @@ pub struct Delivery {
 /// Look at the csv crate's docs to find out how. Use `.expect("...")` if
 /// something gives you back a `Result`. We'll handle errors properly on Day 6.
 pub fn load_addresses(data: &str) -> Vec<AddressEntry> {
-    todo!("read the addresses from {} bytes of CSV", data.len())
+    let mut rdr = csv::Reader::from_reader(data.as_bytes());
+    rdr.deserialize().map(|r| r.expect("")).collect()
 }
 
 /// Read the chimney record from the text of a CSV file.
@@ -143,7 +144,8 @@ pub fn load_addresses(data: &str) -> Vec<AddressEntry> {
 /// The header is `address,chimney_width_cm`, and every line after that is
 /// one `ChimneyEntry`.
 pub fn load_chimneys(data: &str) -> Vec<ChimneyEntry> {
-    todo!("read the chimneys from {} bytes of CSV", data.len())
+    let mut rdr = csv::Reader::from_reader(data.as_bytes());
+    rdr.deserialize().map(|r| r.expect("")).collect()
 }
 
 /// Find a child's address in the reference book.
@@ -151,10 +153,9 @@ pub fn load_chimneys(data: &str) -> Vec<ChimneyEntry> {
 /// The name **and** the town must both match: there's more than one Sam!
 /// If there's no match, return `None`.
 pub fn find_address(book: &[AddressEntry], name: &str, town: &str) -> Option<String> {
-    todo!(
-        "find {name} from {town} in a book of {} addresses",
-        book.len()
-    )
+    book.iter()
+        .find(|a| a.name == name && a.town == town)
+        .map(|a| a.address.clone())
 }
 
 /// How wide is the chimney at this address?
@@ -164,10 +165,10 @@ pub fn find_address(book: &[AddressEntry], name: &str, town: &str) -> Option<Str
 /// - the address isn't in the chimney record at all, or
 /// - it is, but its `chimney_width_cm` is `None` because it has no chimney.
 pub fn chimney_width(records: &[ChimneyEntry], address: &str) -> Option<u32> {
-    todo!(
-        "look up the chimney at {address} in {} records",
-        records.len()
-    )
+    records
+        .iter()
+        .find(|r| r.address == address)
+        .and_then(|r| r.chimney_width_cm)
 }
 
 /// Can this present go down the chimney?
@@ -175,7 +176,11 @@ pub fn chimney_width(records: &[ChimneyEntry], address: &str) -> Option<u32> {
 /// - If there's a chimney, and the present is no wider than it: `Route::Chimney`.
 /// - Otherwise (no chimney, or the present is too wide): `Route::FrontDoor`.
 pub fn route(present: &Present, chimney_width: Option<u32>) -> Route {
-    todo!("route {present:?} with a chimney of {chimney_width:?}")
+    match chimney_width {
+        Some(w) if w >= present.width() => Route::Chimney,
+        Some(_) => Route::FrontDoor,
+        None => Route::FrontDoor,
+    }
 }
 
 /// Plan the delivery of one present. If the child has no address, Santa
@@ -185,13 +190,15 @@ pub fn plan_delivery(
     book: &[AddressEntry],
     records: &[ChimneyEntry],
 ) -> Option<Delivery> {
-    todo!(
-        "plan {:?} for {} using {} addresses and {} chimney records",
-        present.gift,
-        present.child.name,
-        book.len(),
-        records.len()
-    )
+    if let Some(adr) = find_address(book, &present.child.name, &present.child.town) {
+        return Some(Delivery {
+            child: present.child.name.clone(),
+            gift: present.gift.kind.clone(),
+            address: adr.clone(),
+            route: route(present, chimney_width(records, &adr.clone())),
+        });
+    }
+    None
 }
 
 /// Plan every delivery, and save the plan as JSON.
@@ -202,10 +209,12 @@ pub fn delivery_plan_json(
     book: &[AddressEntry],
     records: &[ChimneyEntry],
 ) -> String {
-    todo!(
-        "plan {} presents using {} addresses and {} chimney records",
-        presents.len(),
-        book.len(),
-        records.len()
-    )
+    let mut res: Vec<Delivery> = Vec::new();
+    for p in presents {
+        if let Some(d) = plan_delivery(p, book, records) {
+            res.push(d);
+        }
+    }
+
+    serde_json::to_string(&res).expect("msg")
 }
