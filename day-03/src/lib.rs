@@ -90,20 +90,30 @@ pub struct SleighKey {
 /// Describe the sleigh without changing it:
 /// `"{reindeer} is carrying {n} presents"`.
 pub fn inspect_sleigh(sleigh: &Sleigh) -> String {
-    todo!("inspect {}'s sleigh", sleigh.reindeer)
+    return format!(
+        "{} is carrying {} presents",
+        sleigh.reindeer,
+        sleigh.presents.len(),
+    );
 }
 
 /// Put a present on the sleigh.
 pub fn load_present(sleigh: &mut Sleigh, present: Present) {
-    todo!("load {present:?} onto {}'s sleigh", sleigh.reindeer)
+    sleigh.presents.push(present);
 }
 
 /// Send the sleigh off: `"{reindeer} has left with {n} presents"`.
 pub fn dispatch_sleigh(sleigh: Sleigh) -> String {
-    todo!("dispatch {}'s sleigh", sleigh.reindeer)
+    return format!(
+        "{} has left with {} presents",
+        sleigh.reindeer,
+        sleigh.presents.len()
+    );
 }
 
 /// Hand the one-and-only sleigh key to someone new, and give it back.
 pub fn hand_over_key(key: SleighKey, new_holder: &str) -> SleighKey {
-    todo!("hand the key from {} to {new_holder}", key.holder)
+    return SleighKey {
+        holder: new_holder.to_string(),
+    };
 }
