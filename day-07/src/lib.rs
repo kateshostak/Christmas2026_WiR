@@ -163,7 +163,7 @@ pub struct NeedsChecking {
 }
 
 /// The whole plan: every child is in one list or the other.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
 pub struct Plan {
     pub deliveries: Vec<Delivery>,
     pub needs_checking: Vec<NeedsChecking>,
@@ -239,23 +239,17 @@ pub fn plan_delivery(present: &Present, book: &[AddressEntry]) -> Result<Deliver
 /// - `needs_checking`, with the child's name, the error's message as the
 ///   `reason`, and the error's `action`.
 pub fn plan_everyone(presents: &[Present], book: &[AddressEntry]) -> Plan {
-    presents.iter().fold(
-        Plan {
-            deliveries: Vec::new(),
-            needs_checking: Vec::new(),
-        },
-        |mut plan, p| {
-            match plan_delivery(p, book) {
-                Ok(del) => plan.deliveries.push(del),
-                Err(err) => plan.needs_checking.push(NeedsChecking {
-                    child: p.child.name.clone(),
-                    reason: err.to_string(),
-                    action: err.action(),
-                }),
-            }
-            plan
-        },
-    )
+    presents.iter().fold(Plan::default(), |mut plan, p| {
+        match plan_delivery(p, book) {
+            Ok(del) => plan.deliveries.push(del),
+            Err(err) => plan.needs_checking.push(NeedsChecking {
+                child: p.child.name.clone(),
+                reason: err.to_string(),
+                action: err.action(),
+            }),
+        }
+        plan
+    })
 }
 
 /// Save the plan as JSON, for the manifest.
