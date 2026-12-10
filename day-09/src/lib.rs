@@ -11,7 +11,7 @@
 //! cargo test -p day-09
 //! ```
 
-use std::fmt;
+use std::{cmp::Reverse, fmt};
 
 /// How a gift is wrapped.
 #[derive(Debug, Clone, PartialEq)]
@@ -31,7 +31,11 @@ pub enum Paper {
 impl fmt::Display for Paper {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         // `write!` works like `format!`, but writes into `f`.
-        write!(f, "TODO: the words for {self:?}")
+        match self {
+            Paper::Plain => write!(f, "wrapped in plain paper"),
+            Paper::Tissue => write!(f, "wrapped in tissue paper"),
+            Paper::JustABow => write!(f, "with a bow on top"),
+        }
     }
 }
 
@@ -51,7 +55,7 @@ pub trait Wrappable {
     /// TODO: most gifts are wrapped in plain paper, so make that the
     /// default.
     fn paper(&self) -> Paper {
-        todo!("the default paper")
+        Paper::Plain
     }
 
     /// Its name and how it's wrapped, like
@@ -59,7 +63,7 @@ pub trait Wrappable {
     ///
     /// TODO: build this from `self.name()` and `self.paper()`.
     fn label(&self) -> String {
-        todo!("the default label")
+        format!("{}, {}", self.name(), self.paper())
     }
 }
 
@@ -75,34 +79,38 @@ pub struct Book {
 }
 
 // TODO: add `Kite` and `Bike` here.
+pub struct Kite {
+    pub colour: String,
+}
+pub struct Bike;
 
 /// Socks: `a pair of socks`, 1 kg, 10 cm wide.
 impl Wrappable for Socks {
     fn name(&self) -> String {
-        todo!("the name of a pair of socks")
+        "a pair of socks".to_string()
     }
 
     fn weight_kg(&self) -> u32 {
-        todo!("the weight of a pair of socks")
+        1
     }
 
     fn width_cm(&self) -> u32 {
-        todo!("the width of a pair of socks")
+        10
     }
 }
 
 /// A book: `a book called <title>`, 3 kg, 25 cm wide.
 impl Wrappable for Book {
     fn name(&self) -> String {
-        todo!("the name of a book called {}", self.title)
+        format!("a book called {}", self.title).to_string()
     }
 
     fn weight_kg(&self) -> u32 {
-        todo!("the weight of a book")
+        3
     }
 
     fn width_cm(&self) -> u32 {
-        todo!("the width of a book")
+        25
     }
 }
 
@@ -112,19 +120,54 @@ impl Wrappable for Book {
 /// Override `paper` here.
 impl Wrappable for Teddy {
     fn name(&self) -> String {
-        todo!("the name of a teddy")
+        "a teddy".to_string()
     }
 
     fn weight_kg(&self) -> u32 {
-        todo!("the weight of a teddy")
+        2
     }
 
     fn width_cm(&self) -> u32 {
-        todo!("the width of a teddy")
+        30
+    }
+
+    fn paper(&self) -> Paper {
+        Paper::Tissue
     }
 }
 
 // TODO: implement `Wrappable` for `Kite` and `Bike` here.
+impl Wrappable for Kite {
+    fn name(&self) -> String {
+        format!("a {} kite", self.colour)
+    }
+
+    fn weight_kg(&self) -> u32 {
+        1
+    }
+
+    fn width_cm(&self) -> u32 {
+        80
+    }
+}
+
+impl Wrappable for Bike {
+    fn name(&self) -> String {
+        "a bike".to_string()
+    }
+
+    fn weight_kg(&self) -> u32 {
+        12
+    }
+
+    fn width_cm(&self) -> u32 {
+        150
+    }
+
+    fn paper(&self) -> Paper {
+        Paper::JustABow
+    }
+}
 
 /// One present: who it's for, and the gift. The gift can be anything
 /// that's `Wrappable`.
@@ -146,7 +189,7 @@ impl Present {
 /// The tag for a present, like
 /// `For Maya: a red kite, wrapped in plain paper`.
 pub fn gift_tag(present: &Present) -> String {
-    todo!("write the tag for {}'s present", present.child)
+    format!("For {}: {}", present.child, present.gift.label())
 }
 
 /// A sleigh, the reindeer pulling it, the most they can pull, and every
@@ -170,7 +213,10 @@ impl Sleigh {
 
 /// The total weight of every present on the sleigh, in kilograms.
 pub fn total_weight(sleigh: &Sleigh) -> u32 {
-    todo!("weigh {}'s sleigh", sleigh.reindeer)
+    sleigh
+        .presents
+        .iter()
+        .fold(0, |t, p| t + p.gift.weight_kg())
 }
 
 /// Load the sleigh, heaviest first, and return the presents that didn't
@@ -179,18 +225,28 @@ pub fn total_weight(sleigh: &Sleigh) -> u32 {
 /// A present fits if the sleigh's total weight plus the present's weight is
 /// no more than `max_kg`. Presents that weigh the same should stay in the
 /// order they were in.
+///
+fn fits(sleigh: &Sleigh, present: &Present) -> bool {
+    total_weight(sleigh) + present.gift.weight_kg() <= sleigh.max_kg
+}
+
 pub fn load_heaviest_first(sleigh: &mut Sleigh, presents: Vec<Present>) -> Vec<Present> {
-    todo!(
-        "load {} presents onto {}'s sleigh",
-        presents.len(),
-        sleigh.reindeer
-    )
+    let mut presents = presents;
+    let mut left_over: Vec<Present> = Vec::new();
+
+    presents.sort_by_key(|p| Reverse(p.gift.weight_kg()));
+    presents.into_iter().for_each(|p| {
+        if fits(sleigh, &p) {
+            sleigh.presents.push(p);
+        } else {
+            left_over.push(p);
+        }
+    });
+
+    left_over
 }
 
 /// Will this gift fit down a chimney this wide?
 pub fn fits_down_chimney(gift: &dyn Wrappable, chimney_width_cm: u32) -> bool {
-    todo!(
-        "does a {} cm gift fit down a {chimney_width_cm} cm chimney?",
-        gift.width_cm()
-    )
+    gift.width_cm() <= chimney_width_cm
 }
