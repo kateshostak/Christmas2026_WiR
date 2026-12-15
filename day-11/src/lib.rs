@@ -15,7 +15,11 @@
 //! cargo test -p day-11
 //! ```
 
-use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+use tokio::join;
+use tokio::time::{Duration, sleep};
+
+use std::{collections::BTreeMap, sync::mpsc::channel, thread};
 
 // --- Part 1: threads, Arc and Mutex -----------------------------------------
 
@@ -23,7 +27,27 @@ use std::collections::BTreeMap;
 /// the shared count for every present they wrap. Each elf gets their own
 /// thread. Once they've all finished, give back how many got wrapped.
 pub fn wrap_count(elves: usize, presents_each: u32) -> u32 {
-    todo!("{elves} elves wrap {presents_each} presents each")
+    let res = Arc::new(Mutex::new(0u32));
+
+    let (tx, rx) = channel();
+
+    for _elv in 0..elves {
+        let (tx, res) = (tx.clone(), Arc::clone(&res));
+
+        thread::spawn(move || {
+            for _i in 0..presents_each {
+                let mut res = res.lock().unwrap();
+                *res += 1;
+
+                if *res == (elves as u32) * presents_each {
+                    tx.send(()).unwrap();
+                };
+            }
+        });
+    }
+
+    rx.recv().unwrap();
+    *res.lock().unwrap()
 }
 
 /// The town from a letter's sign-off, like Day 10's `town_or`, but as a
@@ -45,7 +69,24 @@ pub fn town_from_letter(letter: &str) -> String {
 /// own pile and their own thread. Once they've all finished, give back the
 /// tally.
 pub fn count_towns(letters: &[String], elves: usize) -> BTreeMap<String, usize> {
-    todo!("{elves} elves count the towns in {} letters", letters.len())
+    let town_counter: Arc<Mutex<BTreeMap<String, usize>>> = Arc::new(Mutex::new(BTreeMap::new()));
+
+    thread::scope(|s| {
+        for i in 0..elves {
+            let town_counter = Arc::clone(&town_counter);
+            let (start, end) = (i * letters.len() / elves, (i + 1) * letters.len() / elves);
+
+            s.spawn(move || {
+                for l in letters[start..end].into_iter() {
+                    let town = town_from_letter(l);
+                    let mut town_counter = town_counter.lock().unwrap();
+                    *town_counter.entry(town).or_insert(0) += 1;
+                }
+            });
+        }
+    });
+
+    Arc::try_unwrap(town_counter).unwrap().into_inner().unwrap()
 }
 
 // --- Part 2: a little async -------------------------------------------------
@@ -53,16 +94,27 @@ pub fn count_towns(letters: &[String], elves: usize) -> BTreeMap<String, usize> 
 /// Wrap a gift. The glue takes `seconds` to dry, so wait that long with
 /// tokio's clock, then give back `<gift>, wrapped`.
 pub async fn wrap(gift: &str, seconds: u64) -> String {
-    todo!("wrap {gift} and wait {seconds} seconds")
+    sleep(Duration::from_secs(seconds)).await;
+    format!("{gift}, wrapped")
 }
 
 /// Wrap two gifts at the same time.
 pub async fn wrap_two(first: &str, second: &str, seconds: u64) -> (String, String) {
-    todo!("wrap {first} and {second} at the same time, {seconds} seconds each")
+    join!(wrap(first, seconds), wrap(second, seconds))
 }
 
 /// Wrap every gift at the same time. Give them back in the same order they
 /// came in.
 pub async fn wrap_all(gifts: Vec<String>, seconds: u64) -> Vec<String> {
-    todo!("wrap {gifts:?} at the same time, {seconds} seconds each")
+    let mut handles = Vec::new();
+    for g in gifts {
+        handles.push(tokio::spawn(async move { wrap(&g, seconds).await }));
+    }
+
+    let mut res = Vec::new();
+    for h in handles {
+        res.push(h.await.unwrap());
+    }
+
+    res
 }
