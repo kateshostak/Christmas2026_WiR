@@ -12,7 +12,7 @@
 use clap::{Parser, Subcommand};
 use reqwest::Url;
 
-use day_12::Letter;
+use day_12::{Child, Letter};
 
 // clap reads this struct, and the `///` doc comments on it, and builds the
 // command line (and its `--help`) for you. Whatever you write in a `///`
@@ -35,6 +35,8 @@ struct Cli {
 enum Command {
     /// List every letter that's arrived.
     Letters,
+    Check,
+    Naughty,
     // TODO: add your commands here. A variant with fields, like
     // `Check { name: String, town: String }`, takes arguments:
     // `workshop check Maya Leeds`.
@@ -46,7 +48,8 @@ async fn main() {
     let server = cli.server.clone();
 
     if let Err(error) = run(cli).await {
-        eprintln!("Error: {error}");
+        //eprintln!("Error: {error}");
+        println!("Error: {error}");
 
         // The most likely problem: the server isn't running.
         if let Some(error) = error.downcast_ref::<reqwest::Error>() {
@@ -69,6 +72,33 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
     let server = Url::parse(&cli.server)?;
 
     match cli.command {
+        Command::Check => {
+            let res: String = client
+                .get(server.join("check")?)
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?;
+
+            println!("{res}");
+        }
+        Command::Naughty => {
+            let naughty: Vec<Child> = client
+                .get(server.join("naughty")?)
+                .send()
+                .await?
+                .error_for_status()?
+                .json()
+                .await?;
+
+            for ch in naughty {
+                println!(
+                    "{} from {} was {} this year",
+                    ch.name, ch.town, ch.behaviour
+                );
+            }
+        }
         Command::Letters => {
             // Send `GET /letters`, check it worked, and read the JSON that
             // comes back into a `Vec<Letter>`.
