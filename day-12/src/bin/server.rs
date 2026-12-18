@@ -9,6 +9,10 @@
 //! Then open http://127.0.0.1:7878 in your browser. Leave it running, and
 //! use the `workshop` tool in another terminal.
 
+use axum::http::StatusCode;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path, State};
@@ -16,7 +20,7 @@ use axum::response::Html;
 use axum::routing::get;
 use axum::{Form, Json, Router};
 
-use day_12::{Child, Letter, LetterForm, Workshop, escape_html};
+use day_12::{Behaviour, Child, Letter, LetterForm, Workshop, escape_html};
 
 /// The Workshop, shared by every request. It's Day 11's tally board again:
 /// `Arc` so every request can have it, `Mutex` so they take turns.
@@ -93,27 +97,34 @@ async fn list_letters(State(workshop): State<SharedWorkshop>) -> Json<Vec<Letter
     Json(letters)
 }
 
-//what to use as a key:w
-//for now i would use a separator(will have to check in the form that child name doesn have anything but letters)
+fn get_behaviour(
+    town: &str,
+    name: &str,
+    map: &HashMap<String, HashMap<String, Behaviour>>,
+) -> Option<Behaviour> {
+    map.get(town)?.get(name).cloned()
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+
+struct ChildResponse {
+    pub name: String,
+    pub town: String,
+    pub behaviour: Behaviour,
+}
+//return child response here
 async fn check(
     State(workshop): State<SharedWorkshop>,
     Path((town, name)): Path<(String, String)>,
-) -> Json<String> {
-    let naughty_map = workshop.lock().unwrap().naughty_map.clone();
-
-    dbg!(&town);
-    dbg!(&town == "Bury");
-    dbg!(&naughty_map.get(&town));
-
-    match naughty_map.get(&town) {
-        Some(town_to_beh) => match town_to_beh.get(&name) {
-            Some(beh) => Json(beh.to_string()),
-            None => Json("Nothing found".to_string()),
-        },
-        None => Json(format!(
-            "No child with name {} from {} found on the list",
-            name, town
-        )),
+) -> Result<Json<ChildResponse>, StatusCode> {
+    let beh = get_behaviour(&town, &name, &workshop.lock().unwrap().naughty_map.clone());
+    match beh {
+        Some(beh) => Ok(Json(ChildResponse {
+            name: name,
+            town: town,
+            behaviour: beh,
+        })),
+        None => Err(StatusCode::NOT_FOUND),
     }
 }
 

@@ -77,7 +77,7 @@ impl fmt::Display for Behaviour {
         match self {
             Behaviour::Nice => write!(f, "nice"),
             Behaviour::Naughty => write!(f, "naughty"),
-            Behaviour::Complicated { reason } => write!(f, "complicated because:{reason}"),
+            Behaviour::Complicated { reason } => write!(f, "complicated because: {reason}"),
         }
     }
 }
