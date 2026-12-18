@@ -11,7 +11,6 @@
 
 use axum::http::StatusCode;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
 use std::sync::{Arc, Mutex};
 
@@ -20,7 +19,7 @@ use axum::response::Html;
 use axum::routing::get;
 use axum::{Form, Json, Router};
 
-use day_12::{Behaviour, Child, Letter, LetterForm, Workshop, escape_html};
+use day_12::{Behaviour, Letter, LetterForm, Workshop, escape_html, get_behaviour};
 
 /// The Workshop, shared by every request. It's Day 11's tally board again:
 /// `Arc` so every request can have it, `Mutex` so they take turns.
@@ -97,16 +96,8 @@ async fn list_letters(State(workshop): State<SharedWorkshop>) -> Json<Vec<Letter
     Json(letters)
 }
 
-fn get_behaviour(
-    town: &str,
-    name: &str,
-    map: &HashMap<String, HashMap<String, Behaviour>>,
-) -> Option<Behaviour> {
-    map.get(town)?.get(name).cloned()
-}
-
+//dto
 #[derive(Debug, Serialize, Deserialize)]
-
 struct ChildResponse {
     pub name: String,
     pub town: String,
@@ -128,8 +119,15 @@ async fn check(
     }
 }
 
-//naughty_check
-async fn naughty_list(State(workshop): State<SharedWorkshop>) -> Json<Vec<Child>> {
-    let naughty_list: Vec<Child> = workshop.lock().unwrap().naughty_list.clone();
-    Json(naughty_list)
+//children and their behaviours as a list
+async fn naughty_list(State(workshop): State<SharedWorkshop>) -> Json<Vec<ChildResponse>> {
+    let mut res = Vec::new();
+    for ch in workshop.lock().unwrap().naughty_list.clone() {
+        res.push(ChildResponse {
+            name: ch.name,
+            town: ch.town,
+            behaviour: ch.behaviour,
+        })
+    }
+    Json(res)
 }

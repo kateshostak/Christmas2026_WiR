@@ -82,9 +82,17 @@ impl fmt::Display for Behaviour {
     }
 }
 
+pub fn get_behaviour(
+    town: &str,
+    name: &str,
+    map: &HashMap<String, HashMap<String, Behaviour>>,
+) -> Option<Behaviour> {
+    map.get(town)?.get(name).cloned()
+}
+
 //&str since we only need to read
 //by using enum here we can prevent some mistakes in that could be in the data itself(say "ncie" instead of "nice")
-pub fn get_behaviour(b: &str, r: String) -> Result<Behaviour, String> {
+pub fn match_behaviour(b: &str, r: String) -> Result<Behaviour, String> {
     match b {
         "nice" => Ok(Behaviour::Nice),
         "naughty" => Ok(Behaviour::Naughty),
@@ -105,7 +113,7 @@ pub fn get_naughty_map() -> HashMap<String, HashMap<String, Behaviour>> {
     for l in csv::Reader::from_reader(NAUGHTY_LIST.as_bytes()).deserialize() {
         let (name, town, behaviour, reason): (String, String, String, String) =
             l.expect("data/naughty_list.csv should be valid");
-        let b = get_behaviour(&behaviour, reason).expect("data/naughty_list.csv should be valid");
+        let b = match_behaviour(&behaviour, reason).expect("data/naughty_list.csv should be valid");
         children
             .entry(town)
             .or_insert(HashMap::new())
@@ -122,7 +130,7 @@ pub fn get_naughty_list() -> Vec<Child> {
     for l in csv::Reader::from_reader(NAUGHTY_LIST.as_bytes()).deserialize() {
         let (name, town, behaviour, reason): (String, String, String, String) =
             l.expect("data/naughty_list.csv should be valid");
-        let b = get_behaviour(&behaviour, reason).expect("data/naughty_list.csv should be valid");
+        let b = match_behaviour(&behaviour, reason).expect("data/naughty_list.csv should be valid");
         children.push(Child {
             name: name,
             town: town,
