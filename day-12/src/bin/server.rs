@@ -110,11 +110,15 @@ async fn check(
     State(workshop): State<SharedWorkshop>,
     Path((town, name)): Path<(String, String)>,
 ) -> Result<Json<String>, StatusCode> {
-    match get_behaviour(&town, &name, &workshop.lock().unwrap().children.clone()) {
+    match get_behaviour(
+        town.clone(),
+        name.clone(),
+        &workshop.lock().unwrap().children.clone(),
+    ) {
         Some(beh) => Ok(Json(format!(
             "{} from {} was {} this year.",
-            &town,
-            &name,
+            town,
+            name,
             beh.to_string()
         ))),
         None => Err(StatusCode::NOT_FOUND),
@@ -127,9 +131,9 @@ async fn choose_gift(
 ) -> Json<String> {
     Json(format!(
         "{} from {} will get a {} for Xmas this year.",
-        &town,
-        &name,
-        get_gift(&town, &name, &workshop.lock().unwrap().children.clone()).to_string(),
+        town.clone(),
+        name.clone(),
+        get_gift(town, name, &workshop.lock().unwrap().children.clone()).to_string(),
     ))
 }
 
@@ -138,8 +142,8 @@ async fn wrap(
     Path((town, name)): Path<(String, String)>,
 ) -> Json<String> {
     Json(get_present_label(
-        &town,
-        &name,
+        town,
+        name,
         &workshop.lock().unwrap().children.clone(),
     ))
 }
