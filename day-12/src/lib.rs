@@ -12,13 +12,14 @@
 use core::fmt;
 use std::collections::HashMap;
 
+use reqwest::get;
 //use clap::builder::Str;
 use serde::{Deserialize, Serialize};
 
 const SAMPLE_LETTERS: &str = include_str!("../data/letters.json");
 const NAUGHTY_LIST: &str = include_str!("../data/naughty_list.csv");
 
-// --- Letters ----------------------------------------------------------------
+// --- Letter ----------------------------------------------------------------
 
 /// One letter to Santa.
 ///
@@ -65,6 +66,8 @@ impl LetterForm {
 pub fn sample_letters() -> Vec<Letter> {
     serde_json::from_str(SAMPLE_LETTERS).expect("data/letters.json should be valid")
 }
+
+// --- Behaviour ----------------------------------------------------------------
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Hash)]
 pub enum Behaviour {
     Nice,
@@ -85,9 +88,9 @@ impl fmt::Display for Behaviour {
 pub fn get_behaviour(
     town: &str,
     name: &str,
-    map: &HashMap<String, HashMap<String, Behaviour>>,
+    children: &HashMap<String, HashMap<String, Child>>,
 ) -> Option<Behaviour> {
-    map.get(town)?.get(name).cloned()
+    children.get(town)?.get(name).map(|ch| ch.behaviour.clone())
 }
 
 //&str since we only need to read
@@ -100,46 +103,120 @@ pub fn match_behaviour(b: &str, r: String) -> Result<Behaviour, String> {
         _ => Err(format!("invalid behaviour: {b}")),
     }
 }
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Hash)]
-pub struct Child {
-    pub name: String,
-    pub town: String,
-    pub behaviour: Behaviour,
-}
 
 pub fn get_naughty_map() -> HashMap<String, HashMap<String, Behaviour>> {
-    let mut children = HashMap::new();
+    let mut naughty_map = HashMap::new();
 
     for l in csv::Reader::from_reader(NAUGHTY_LIST.as_bytes()).deserialize() {
         let (name, town, behaviour, reason): (String, String, String, String) =
             l.expect("data/naughty_list.csv should be valid");
         let b = match_behaviour(&behaviour, reason).expect("data/naughty_list.csv should be valid");
-        children
+        naughty_map
             .entry(town)
             .or_insert(HashMap::new())
             .entry(name)
             .or_insert(b);
     }
 
-    children
+    naughty_map
 }
 
-pub fn get_naughty_list() -> Vec<Child> {
-    let mut children = Vec::new();
+// --- Child ----------------------------------------------------------------
 
-    for l in csv::Reader::from_reader(NAUGHTY_LIST.as_bytes()).deserialize() {
-        let (name, town, behaviour, reason): (String, String, String, String) =
-            l.expect("data/naughty_list.csv should be valid");
-        let b = match_behaviour(&behaviour, reason).expect("data/naughty_list.csv should be valid");
-        children.push(Child {
-            name: name,
-            town: town,
-            behaviour: b,
-        });
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Hash)]
+
+//mega structure with all the info about child!!
+pub struct Child {
+    pub name: String,
+    pub town: String,
+    // pub address: String,
+    pub age: u32,
+    pub wish: Option<String>,
+    pub behaviour: Behaviour,
+}
+// --- Gift ----------------------------------------------------------------
+pub enum Gift {
+    Teddy,
+    Book,
+    Socks,
+    Kite,
+    Bike,
+}
+
+impl fmt::Display for Gift {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Gift::Teddy => write!(f, "teddy"),
+            Gift::Book => write!(f, "book"),
+            Gift::Socks => write!(f, "socks"),
+            Gift::Kite => write!(f, "kite"),
+            Gift::Bike => write!(f, "bike"),
+        }
     }
-
-    children
 }
+
+pub fn get_gift(
+    town: &str,
+    name: &str,
+    children: &HashMap<String, HashMap<String, Child>>,
+) -> Gift {
+    match children.get(town) {
+        None => Gift::Socks,
+        Some(tmp) => match tmp.get(name) {
+            None => Gift::Socks,
+            Some(ch) => chose_gift(&ch.behaviour, ch.age, &ch.wish),
+        },
+    }
+}
+pub fn chose_gift(beh: &Behaviour, age: u32, wish: &Option<String>) -> Gift {
+    match beh {
+        Behaviour::Naughty => match_age(age),
+        _ => match_wish(wish),
+    }
+}
+
+pub fn match_gift(what: &str) -> Option<Gift> {
+    if what.contains("teddy") {
+        return Some(Gift::Teddy);
+    };
+    if what.contains("book") {
+        return Some(Gift::Book);
+    };
+    if what.contains("socks") {
+        return Some(Gift::Socks);
+    };
+    if what.contains("kite") {
+        return Some(Gift::Kite);
+    };
+    if what.contains("bike") {
+        return Some(Gift::Bike);
+    };
+
+    None
+}
+
+pub fn match_wish(wish: &Option<String>) -> Gift {
+    match wish {
+        Some(what) => match match_gift(&what) {
+            Some(g) => g,
+            None => Gift::Socks,
+        },
+        None => Gift::Socks,
+    }
+}
+pub fn match_age(age: u32) -> Gift {
+    match age {
+        ..=4 => Gift::Teddy,
+        5..=8 => Gift::Book,
+        9.. => Gift::Socks,
+    }
+}
+
+//load sleigh{
+//for every letter ->get_gift
+//for every gift ->get_label
+//load
+//}
 
 /// Make text safe to put in a web page. Without this, a child called
 /// `<script>` could run code in the elves' browsers. Use it on anything a
@@ -152,6 +229,8 @@ pub fn escape_html(text: &str) -> String {
         .replace('\'', "&#39;")
 }
 
+//
+
 // --- The Workshop -----------------------------------------------------------
 
 /// Everything the Workshop knows. The server keeps one of these in an
@@ -159,19 +238,47 @@ pub fn escape_html(text: &str) -> String {
 #[derive(Debug)]
 pub struct Workshop {
     pub letters: Vec<Letter>,
-    pub naughty_list: Vec<Child>,
-    pub naughty_map: HashMap<String, HashMap<String, Behaviour>>, // TODO: as you build the pipeline, add what the Workshop needs to
-                                                                  // remember. For example: the naughty list, the address book, the
-                                                                  // chimney record, the wrapped presents, and what's on the sleigh.
+    //pub naughty_map: HashMap<String, HashMap<String, Behaviour>>,
+    pub children: HashMap<String, HashMap<String, Child>>,
+    // TODO: as you build the pipeline, add what the Workshop needs to
+    // remember. For example: the naughty list, the address book, the
+    // chimney record, the wrapped presents, and what's on the sleigh.
+}
+
+fn get_children_info(lettters: &Vec<Letter>) -> HashMap<String, HashMap<String, Child>> {
+    let naughty_map = get_naughty_map();
+
+    lettters
+        .iter()
+        .map(|l| Child {
+            name: l.name.clone(),
+            town: l.town.clone(),
+            age: l.age,
+            wish: l.wish.clone(),
+            behaviour: naughty_map
+                .get(&l.town)
+                .and_then(|tmp| tmp.get(&l.name))
+                .cloned()
+                .unwrap_or(Behaviour::Nice),
+        })
+        .fold(HashMap::new(), |mut children, child| {
+            children
+                .entry(child.town.clone())
+                .or_default()
+                .insert(child.name.clone(), child);
+
+            children
+        })
 }
 
 impl Workshop {
     /// Open the Workshop, with the letters that are already here.
     pub fn open() -> Workshop {
+        let letters = sample_letters();
         Workshop {
-            letters: sample_letters(),
-            naughty_list: get_naughty_list(),
-            naughty_map: get_naughty_map(),
+            children: get_children_info(&letters),
+            letters: letters,
+            //naughty_map: get_naughty_map(),
         }
     }
 }

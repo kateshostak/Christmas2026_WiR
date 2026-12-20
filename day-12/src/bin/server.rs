@@ -19,7 +19,7 @@ use axum::response::Html;
 use axum::routing::get;
 use axum::{Form, Json, Router};
 
-use day_12::{Behaviour, Letter, LetterForm, Workshop, escape_html, get_behaviour};
+use day_12::{Behaviour, Letter, LetterForm, Workshop, escape_html, get_behaviour, get_gift};
 
 /// The Workshop, shared by every request. It's Day 11's tally board again:
 /// `Arc` so every request can have it, `Mutex` so they take turns.
@@ -38,8 +38,8 @@ async fn main() {
     let app = Router::new()
         .route("/", get(letter_form))
         .route("/letters", get(list_letters).post(send_letter))
-        .route("/naughty", get(naughty_list))
         .route("/check/{town}/{name}", get(check))
+        .route("/choose/{town}/{name}", get(choose_gift))
         // TODO: add your routes here.
         .with_state(workshop);
 
@@ -108,7 +108,7 @@ async fn check(
     State(workshop): State<SharedWorkshop>,
     Path((town, name)): Path<(String, String)>,
 ) -> Result<Json<ChildResponse>, StatusCode> {
-    let beh = get_behaviour(&town, &name, &workshop.lock().unwrap().naughty_map.clone());
+    let beh = get_behaviour(&town, &name, &workshop.lock().unwrap().children.clone());
     match beh {
         Some(beh) => Ok(Json(ChildResponse {
             name: name,
@@ -119,15 +119,9 @@ async fn check(
     }
 }
 
-//children and their behaviours as a list
-async fn naughty_list(State(workshop): State<SharedWorkshop>) -> Json<Vec<ChildResponse>> {
-    let mut res = Vec::new();
-    for ch in workshop.lock().unwrap().naughty_list.clone() {
-        res.push(ChildResponse {
-            name: ch.name,
-            town: ch.town,
-            behaviour: ch.behaviour,
-        })
-    }
-    Json(res)
+async fn choose_gift(
+    State(workshop): State<SharedWorkshop>,
+    Path((town, name)): Path<(String, String)>,
+) -> Json<String> {
+    Json(get_gift(&town, &name, &workshop.lock().unwrap().children.clone()).to_string())
 }
