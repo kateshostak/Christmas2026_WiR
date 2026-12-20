@@ -12,7 +12,6 @@
 use core::fmt;
 use std::collections::HashMap;
 
-use reqwest::get;
 //use clap::builder::Str;
 use serde::{Deserialize, Serialize};
 
@@ -135,6 +134,8 @@ pub struct Child {
     pub behaviour: Behaviour,
 }
 // --- Gift ----------------------------------------------------------------
+#[derive(Debug, Clone)]
+
 pub enum Gift {
     Teddy,
     Book,
@@ -146,12 +147,40 @@ pub enum Gift {
 impl fmt::Display for Gift {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Gift::Teddy => write!(f, "teddy"),
+            Gift::Teddy => write!(f, "a teddy"),
             Gift::Book => write!(f, "book"),
-            Gift::Socks => write!(f, "socks"),
-            Gift::Kite => write!(f, "kite"),
-            Gift::Bike => write!(f, "bike"),
+            Gift::Socks => write!(f, "a pair of socks"),
+            Gift::Kite => write!(f, "a kite"),
+            Gift::Bike => write!(f, "a bike"),
         }
+    }
+}
+
+fn get_paper(gift: &Gift) -> Paper {
+    match gift {
+        Gift::Teddy => Paper::Tissue,
+        Gift::Bike => Paper::JustABow,
+        _ => Paper::Plain,
+    }
+}
+
+fn get_weigth(gift: &Gift) -> i32 {
+    match gift {
+        Gift::Socks => 1,
+        Gift::Book => 3,
+        Gift::Teddy => 2,
+        Gift::Kite => 1,
+        Gift::Bike => 12,
+    }
+}
+
+fn get_width(gift: &Gift) -> i32 {
+    match gift {
+        Gift::Socks => 10,
+        Gift::Book => 25,
+        Gift::Teddy => 30,
+        Gift::Kite => 80,
+        Gift::Bike => 150,
     }
 }
 
@@ -209,6 +238,58 @@ pub fn match_age(age: u32) -> Gift {
         ..=4 => Gift::Teddy,
         5..=8 => Gift::Book,
         9.. => Gift::Socks,
+    }
+}
+
+pub fn get_present_label(
+    town: &str,
+    name: &str,
+    children: &HashMap<String, HashMap<String, Child>>,
+) -> String {
+    wrap_a_gift(get_gift(town, name, children), name).label
+}
+
+pub struct Present {
+    pub what: Gift,
+    pub weight: i32,
+    pub width: i32,
+    pub paper: Paper,
+    pub label: String,
+}
+
+pub fn wrap_a_gift(gift: Gift, name: &str) -> Present {
+    Present {
+        what: gift.clone(),
+        weight: get_weigth(&gift),
+        width: get_width(&gift),
+        paper: get_paper(&gift),
+        label: gift_tag(name, &gift),
+    }
+}
+
+fn get_label(gift: &Gift) -> String {
+    format!("{}, {}", gift.to_string(), get_paper(gift).to_string())
+}
+
+pub fn gift_tag(name: &str, gift: &Gift) -> String {
+    format!("For {}: {}", name, get_label(gift))
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Paper {
+    Plain,
+    Tissue,
+    JustABow,
+}
+
+impl fmt::Display for Paper {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        // `write!` works like `format!`, but writes into `f`.
+        match self {
+            Paper::Plain => write!(f, "wrapped in plain paper"),
+            Paper::Tissue => write!(f, "wrapped in tissue paper"),
+            Paper::JustABow => write!(f, "with a bow on top"),
+        }
     }
 }
 

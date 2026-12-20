@@ -10,7 +10,6 @@
 //! use the `workshop` tool in another terminal.
 
 use axum::http::StatusCode;
-use serde::{Deserialize, Serialize};
 
 use std::sync::{Arc, Mutex};
 
@@ -19,7 +18,9 @@ use axum::response::Html;
 use axum::routing::get;
 use axum::{Form, Json, Router};
 
-use day_12::{Behaviour, Letter, LetterForm, Workshop, escape_html, get_behaviour, get_gift};
+use day_12::{
+    Letter, LetterForm, Workshop, escape_html, get_behaviour, get_gift, get_present_label,
+};
 
 /// The Workshop, shared by every request. It's Day 11's tally board again:
 /// `Arc` so every request can have it, `Mutex` so they take turns.
@@ -40,6 +41,7 @@ async fn main() {
         .route("/letters", get(list_letters).post(send_letter))
         .route("/check/{town}/{name}", get(check))
         .route("/choose/{town}/{name}", get(choose_gift))
+        .route("/wrap/{town}/{name}", get(wrap))
         // TODO: add your routes here.
         .with_state(workshop);
 
@@ -97,24 +99,24 @@ async fn list_letters(State(workshop): State<SharedWorkshop>) -> Json<Vec<Letter
 }
 
 //dto
-#[derive(Debug, Serialize, Deserialize)]
-struct ChildResponse {
-    pub name: String,
-    pub town: String,
-    pub behaviour: Behaviour,
-}
+//#[derive(Debug, Serialize, Deserialize)]
+//struct ChildResponse {
+//    pub name: String,
+//    pub town: String,
+//    pub behaviour: Behaviour,
+//}
 //return child response here
 async fn check(
     State(workshop): State<SharedWorkshop>,
     Path((town, name)): Path<(String, String)>,
-) -> Result<Json<ChildResponse>, StatusCode> {
-    let beh = get_behaviour(&town, &name, &workshop.lock().unwrap().children.clone());
-    match beh {
-        Some(beh) => Ok(Json(ChildResponse {
-            name: name,
-            town: town,
-            behaviour: beh,
-        })),
+) -> Result<Json<String>, StatusCode> {
+    match get_behaviour(&town, &name, &workshop.lock().unwrap().children.clone()) {
+        Some(beh) => Ok(Json(format!(
+            "{} from {} was {} this year.",
+            &town,
+            &name,
+            beh.to_string()
+        ))),
         None => Err(StatusCode::NOT_FOUND),
     }
 }
@@ -123,5 +125,21 @@ async fn choose_gift(
     State(workshop): State<SharedWorkshop>,
     Path((town, name)): Path<(String, String)>,
 ) -> Json<String> {
-    Json(get_gift(&town, &name, &workshop.lock().unwrap().children.clone()).to_string())
+    Json(format!(
+        "{} from {} will get a {} for Xmas this year.",
+        &town,
+        &name,
+        get_gift(&town, &name, &workshop.lock().unwrap().children.clone()).to_string(),
+    ))
+}
+
+async fn wrap(
+    State(workshop): State<SharedWorkshop>,
+    Path((town, name)): Path<(String, String)>,
+) -> Json<String> {
+    Json(get_present_label(
+        &town,
+        &name,
+        &workshop.lock().unwrap().children.clone(),
+    ))
 }
