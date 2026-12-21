@@ -20,7 +20,6 @@ use axum::{Form, Json, Router};
 
 use day_12::{
     Letter, LetterForm, Present, Workshop, escape_html, get_behaviour, get_gift, get_present_label,
-    load_heaviest_first,
 };
 
 /// The Workshop, shared by every request. It's Day 11's tally board again:
@@ -105,7 +104,7 @@ async fn show_loaded_presents(State(workshop): State<SharedWorkshop>) -> Json<Ve
 
         (workshop.sleigh.clone(), workshop.children.clone())
     };
-    Json(load_heaviest_first(&mut sleigh, &children))
+    Json(sleigh.load_heaviest_first(&children))
 }
 //dto
 //#[derive(Debug, Serialize, Deserialize)]

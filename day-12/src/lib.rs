@@ -129,14 +129,13 @@ pub fn get_naughty_map() -> HashMap<ChildKey, Behaviour> {
 // --- Child ----------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Hash)]
-
-//mega structure with all the info about child!!
 pub struct Child {
     // pub address: String,
     pub age: u32,
     pub wish: Option<String>,
     pub behaviour: Behaviour,
 }
+
 // --- Gift ----------------------------------------------------------------
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Gift {
@@ -159,31 +158,40 @@ impl fmt::Display for Gift {
     }
 }
 
-fn get_paper(gift: &Gift) -> Paper {
-    match gift {
-        Gift::Teddy => Paper::Tissue,
-        Gift::Bike => Paper::JustABow,
-        _ => Paper::Plain,
+impl Gift {
+    fn paper(&self) -> Paper {
+        match self {
+            Gift::Teddy => Paper::Tissue,
+            Gift::Bike => Paper::JustABow,
+            _ => Paper::Plain,
+        }
     }
-}
-
-fn get_weigth(gift: &Gift) -> u32 {
-    match gift {
-        Gift::Socks => 1,
-        Gift::Book => 3,
-        Gift::Teddy => 2,
-        Gift::Kite => 1,
-        Gift::Bike => 12,
+    fn weigth(&self) -> u32 {
+        match self {
+            Gift::Socks => 1,
+            Gift::Book => 3,
+            Gift::Teddy => 2,
+            Gift::Kite => 1,
+            Gift::Bike => 12,
+        }
     }
-}
 
-fn get_width(gift: &Gift) -> u32 {
-    match gift {
-        Gift::Socks => 10,
-        Gift::Book => 25,
-        Gift::Teddy => 30,
-        Gift::Kite => 80,
-        Gift::Bike => 150,
+    fn width(&self) -> u32 {
+        match self {
+            Gift::Socks => 10,
+            Gift::Book => 25,
+            Gift::Teddy => 30,
+            Gift::Kite => 80,
+            Gift::Bike => 150,
+        }
+    }
+
+    fn tag(&self) -> String {
+        format!("{}, {}", self.to_string(), self.paper().to_string())
+    }
+
+    pub fn label(&self, name: &str) -> String {
+        format!("For {}: {}", name, self.tag())
     }
 }
 
@@ -198,6 +206,23 @@ pub fn chose_gift(beh: &Behaviour, age: u32, wish: &Option<String>) -> Gift {
     match beh {
         Behaviour::Naughty => match_age(age),
         _ => match_wish(wish),
+    }
+}
+
+pub fn match_wish(wish: &Option<String>) -> Gift {
+    match wish {
+        Some(what) => match match_gift(&what) {
+            Some(g) => g,
+            None => Gift::Socks,
+        },
+        None => Gift::Socks,
+    }
+}
+pub fn match_age(age: u32) -> Gift {
+    match age {
+        ..=4 => Gift::Teddy,
+        5..=8 => Gift::Book,
+        9.. => Gift::Socks,
     }
 }
 
@@ -221,30 +246,7 @@ pub fn match_gift(what: &str) -> Option<Gift> {
     None
 }
 
-pub fn match_wish(wish: &Option<String>) -> Gift {
-    match wish {
-        Some(what) => match match_gift(&what) {
-            Some(g) => g,
-            None => Gift::Socks,
-        },
-        None => Gift::Socks,
-    }
-}
-pub fn match_age(age: u32) -> Gift {
-    match age {
-        ..=4 => Gift::Teddy,
-        5..=8 => Gift::Book,
-        9.. => Gift::Socks,
-    }
-}
-
-pub fn get_present_label(
-    town: String,
-    name: String,
-    children: &HashMap<ChildKey, Child>,
-) -> String {
-    wrap_a_gift(get_gift(town, name.clone(), children), &name).label
-}
+// --- Present ----------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Present {
@@ -253,24 +255,6 @@ pub struct Present {
     pub width: u32,
     pub paper: Paper,
     pub label: String,
-}
-
-pub fn wrap_a_gift(gift: Gift, name: &str) -> Present {
-    Present {
-        what: gift.clone(),
-        weight: get_weigth(&gift),
-        width: get_width(&gift),
-        paper: get_paper(&gift),
-        label: gift_tag(name, &gift),
-    }
-}
-
-fn get_label(gift: &Gift) -> String {
-    format!("{}, {}", gift.to_string(), get_paper(gift).to_string())
-}
-
-pub fn gift_tag(name: &str, gift: &Gift) -> String {
-    format!("For {}: {}", name, get_label(gift))
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -291,11 +275,25 @@ impl fmt::Display for Paper {
     }
 }
 
-//load sleigh{
-//for every letter ->get_gift
-//for every gift ->get_label
-//load
-//}
+pub fn get_present_label(
+    town: String,
+    name: String,
+    children: &HashMap<ChildKey, Child>,
+) -> String {
+    wrap_a_gift(get_gift(town, name.clone(), children), &name).label
+}
+
+pub fn wrap_a_gift(gift: Gift, name: &str) -> Present {
+    Present {
+        what: gift.clone(),
+        weight: gift.weigth(),
+        width: gift.width(),
+        paper: gift.paper(),
+        label: gift.label(name),
+    }
+}
+
+///-------- XSS -----------------------------------
 
 /// Make text safe to put in a web page. Without this, a child called
 /// `<script>` could run code in the elves' browsers. Use it on anything a
@@ -308,9 +306,8 @@ pub fn escape_html(text: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-//
-
 // --- Sleigh -----------------------------------------------------------
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sleigh {
     pub reindeer: String,
@@ -327,15 +324,32 @@ impl Sleigh {
             presents: Vec::new(),
         }
     }
-}
 
-// The total weight of every present on the sleigh, in kilograms.
-pub fn total_weight(sleigh: &Sleigh) -> u32 {
-    sleigh.presents.iter().map(|p| p.weight).sum::<u32>()
-}
+    pub fn total_weight(&self) -> u32 {
+        self.presents.iter().map(|p| p.weight).sum::<u32>()
+    }
+    pub fn fits(&self, present: &Present) -> bool {
+        return self.presents.iter().map(|x| x.weight).sum::<u32>() + present.weight <= self.max_kg;
+    }
 
-pub fn fits(sleigh: &Sleigh, present: &Present) -> bool {
-    return sleigh.presents.iter().map(|x| x.weight).sum::<u32>() + present.weight <= sleigh.max_kg;
+    pub fn load_heaviest_first(&mut self, children: &HashMap<ChildKey, Child>) -> Vec<Present> {
+        let presents = children.iter().fold(Vec::new(), |mut acc, (town_name, _)| {
+            acc.push(wrap_a_gift(
+                get_gift(town_name.0.clone(), town_name.1.clone(), children),
+                &town_name.0,
+            ));
+            acc
+        });
+
+        for p in heaviest_first(presents) {
+            if self.fits(&p) {
+                self.presents.push(p);
+                continue;
+            }
+        }
+
+        self.presents.clone()
+    }
 }
 
 /// Sort the presents so the heaviest come first.
@@ -345,32 +359,6 @@ pub fn heaviest_first(presents: Vec<Present>) -> Vec<Present> {
     let mut presents = presents.clone();
     presents.sort_by_key(|p| Reverse(p.weight));
     presents
-}
-
-/// Load the sleigh, heaviest first, and return the presents that didn't
-/// fit, in the order you tried them.
-pub fn load_heaviest_first(
-    sleigh: &mut Sleigh,
-    children: &HashMap<ChildKey, Child>,
-) -> Vec<Present> {
-    let presents = children.iter().fold(Vec::new(), |mut acc, (town_name, _)| {
-        acc.push(wrap_a_gift(
-            get_gift(town_name.0.clone(), town_name.1.clone(), children),
-            &town_name.0,
-        ));
-        acc
-    });
-
-    dbg!(&presents);
-    //let presents_sorted = heaviest_first(presents);
-    for p in heaviest_first(presents) {
-        if fits(sleigh, &p) {
-            sleigh.presents.push(p);
-            continue;
-        }
-    }
-
-    sleigh.presents.clone()
 }
 
 // --- The Workshop -----------------------------------------------------------
