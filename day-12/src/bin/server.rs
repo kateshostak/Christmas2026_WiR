@@ -19,7 +19,8 @@ use axum::routing::get;
 use axum::{Form, Json, Router};
 
 use day_12::{
-    Letter, LetterForm, Workshop, escape_html, get_behaviour, get_gift, get_present_label,
+    Letter, LetterForm, Present, Workshop, escape_html, get_behaviour, get_gift, get_present_label,
+    load_heaviest_first,
 };
 
 /// The Workshop, shared by every request. It's Day 11's tally board again:
@@ -42,6 +43,7 @@ async fn main() {
         .route("/check/{town}/{name}", get(check))
         .route("/choose/{town}/{name}", get(choose_gift))
         .route("/wrap/{town}/{name}", get(wrap))
+        .route("/sleigh", get(show_loaded_presents))
         // TODO: add your routes here.
         .with_state(workshop);
 
@@ -97,7 +99,14 @@ async fn list_letters(State(workshop): State<SharedWorkshop>) -> Json<Vec<Letter
     let letters = workshop.lock().unwrap().letters.clone();
     Json(letters)
 }
+async fn show_loaded_presents(State(workshop): State<SharedWorkshop>) -> Json<Vec<Present>> {
+    let (mut sleigh, children) = {
+        let workshop = workshop.lock().unwrap();
 
+        (workshop.sleigh.clone(), workshop.children.clone())
+    };
+    Json(load_heaviest_first(&mut sleigh, &children))
+}
 //dto
 //#[derive(Debug, Serialize, Deserialize)]
 //struct ChildResponse {
@@ -113,7 +122,7 @@ async fn check(
     match get_behaviour(
         town.clone(),
         name.clone(),
-        &workshop.lock().unwrap().children.clone(),
+        &workshop.lock().unwrap().children,
     ) {
         Some(beh) => Ok(Json(format!(
             "{} from {} was {} this year.",
@@ -133,7 +142,7 @@ async fn choose_gift(
         "{} from {} will get a {} for Xmas this year.",
         town.clone(),
         name.clone(),
-        get_gift(town, name, &workshop.lock().unwrap().children.clone()).to_string(),
+        get_gift(town, name, &workshop.lock().unwrap().children).to_string(),
     ))
 }
 
@@ -144,6 +153,6 @@ async fn wrap(
     Json(get_present_label(
         town,
         name,
-        &workshop.lock().unwrap().children.clone(),
+        &workshop.lock().unwrap().children,
     ))
 }

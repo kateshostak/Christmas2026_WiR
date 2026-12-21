@@ -10,6 +10,7 @@
 //! build the pipeline, this is where most of your code will go too.
 
 use core::fmt;
+use std::cmp::Reverse;
 use std::collections::HashMap;
 
 //use clap::builder::Str;
@@ -137,8 +138,7 @@ pub struct Child {
     pub behaviour: Behaviour,
 }
 // --- Gift ----------------------------------------------------------------
-#[derive(Debug, Clone)]
-
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Gift {
     Teddy,
     Book,
@@ -167,7 +167,7 @@ fn get_paper(gift: &Gift) -> Paper {
     }
 }
 
-fn get_weigth(gift: &Gift) -> i32 {
+fn get_weigth(gift: &Gift) -> u32 {
     match gift {
         Gift::Socks => 1,
         Gift::Book => 3,
@@ -177,7 +177,7 @@ fn get_weigth(gift: &Gift) -> i32 {
     }
 }
 
-fn get_width(gift: &Gift) -> i32 {
+fn get_width(gift: &Gift) -> u32 {
     match gift {
         Gift::Socks => 10,
         Gift::Book => 25,
@@ -246,10 +246,11 @@ pub fn get_present_label(
     wrap_a_gift(get_gift(town, name.clone(), children), &name).label
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Present {
     pub what: Gift,
-    pub weight: i32,
-    pub width: i32,
+    pub weight: u32,
+    pub width: u32,
     pub paper: Paper,
     pub label: String,
 }
@@ -272,7 +273,7 @@ pub fn gift_tag(name: &str, gift: &Gift) -> String {
     format!("For {}: {}", name, get_label(gift))
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Paper {
     Plain,
     Tissue,
@@ -309,6 +310,69 @@ pub fn escape_html(text: &str) -> String {
 
 //
 
+// --- Sleigh -----------------------------------------------------------
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sleigh {
+    pub reindeer: String,
+    pub max_kg: u32,
+    pub presents: Vec<Present>,
+}
+
+impl Sleigh {
+    /// Get an empty sleigh ready for a reindeer. (Already written for you.)
+    pub fn new(reindeer: &str, max_kg: u32) -> Sleigh {
+        Sleigh {
+            reindeer: reindeer.to_string(),
+            max_kg,
+            presents: Vec::new(),
+        }
+    }
+}
+
+// The total weight of every present on the sleigh, in kilograms.
+pub fn total_weight(sleigh: &Sleigh) -> u32 {
+    sleigh.presents.iter().map(|p| p.weight).sum::<u32>()
+}
+
+pub fn fits(sleigh: &Sleigh, present: &Present) -> bool {
+    return sleigh.presents.iter().map(|x| x.weight).sum::<u32>() + present.weight <= sleigh.max_kg;
+}
+
+/// Sort the presents so the heaviest come first.
+///
+/// Presents that weigh the same should stay in the order they were in.
+pub fn heaviest_first(presents: Vec<Present>) -> Vec<Present> {
+    let mut presents = presents.clone();
+    presents.sort_by_key(|p| Reverse(p.weight));
+    presents
+}
+
+/// Load the sleigh, heaviest first, and return the presents that didn't
+/// fit, in the order you tried them.
+pub fn load_heaviest_first(
+    sleigh: &mut Sleigh,
+    children: &HashMap<ChildKey, Child>,
+) -> Vec<Present> {
+    let presents = children.iter().fold(Vec::new(), |mut acc, (town_name, _)| {
+        acc.push(wrap_a_gift(
+            get_gift(town_name.0.clone(), town_name.1.clone(), children),
+            &town_name.0,
+        ));
+        acc
+    });
+
+    dbg!(&presents);
+    //let presents_sorted = heaviest_first(presents);
+    for p in heaviest_first(presents) {
+        if fits(sleigh, &p) {
+            sleigh.presents.push(p);
+            continue;
+        }
+    }
+
+    sleigh.presents.clone()
+}
+
 // --- The Workshop -----------------------------------------------------------
 
 /// Everything the Workshop knows. The server keeps one of these in an
@@ -318,6 +382,7 @@ pub struct Workshop {
     pub letters: Vec<Letter>,
     //pub naughty_map: HashMap<String, HashMap<String, Behaviour>>,
     pub children: HashMap<ChildKey, Child>,
+    pub sleigh: Sleigh,
     // TODO: as you build the pipeline, add what the Workshop needs to
     // remember. For example: the naughty list, the address book, the
     // chimney record, the wrapped presents, and what's on the sleigh.
@@ -353,6 +418,11 @@ impl Workshop {
         Workshop {
             children: get_children_info(&letters),
             letters: letters,
+            sleigh: Sleigh {
+                reindeer: "Clementine".to_string(),
+                max_kg: 140,
+                presents: Vec::new(),
+            },
             //naughty_map: get_naughty_map(),
         }
     }
