@@ -295,7 +295,7 @@ pub fn wrap_a_gift(gift: Gift, town: String, name: String) -> Present {
         width: gift.width(),
         paper: gift.paper(),
         label: gift.label(&name),
-        childkey: (name, town),
+        childkey: (town, name),
     }
 }
 
@@ -492,6 +492,12 @@ impl Workshop {
     }
 
     pub fn describe_present(&self, present: &Present) -> Option<String> {
+        dbg!(
+            &present.childkey,
+            &self
+                .children
+                .contains_key(&(present.childkey.1.clone(), present.childkey.0.clone()))
+        );
         let child = self.children.get(&present.childkey)?;
 
         match self.chimneys.get(&child.address)? {
