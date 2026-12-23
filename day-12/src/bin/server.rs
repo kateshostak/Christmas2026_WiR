@@ -10,6 +10,7 @@
 //! use the `workshop` tool in another terminal.
 
 use axum::http::StatusCode;
+use serde::Serialize;
 
 use std::sync::{Arc, Mutex};
 
@@ -43,6 +44,7 @@ async fn main() {
         .route("/choose/{town}/{name}", get(choose_gift))
         .route("/wrap/{town}/{name}", get(wrap))
         .route("/sleigh", get(show_loaded_presents))
+        .route("/manifest", get(manifest))
         // TODO: add your routes here.
         .with_state(workshop);
 
@@ -81,7 +83,9 @@ async fn send_letter(
 
     // `lock` waits for our turn, like Day 11. The lock is given back at the
     // end of this line, so we never hold it for longer than we need to.
-    workshop.lock().unwrap().letters.push(letter);
+    let mut workshop = workshop.lock().unwrap();
+    workshop.letters.push(letter);
+    workshop.update_children();
 
     Html(format!(
         "<!doctype html><meta charset=\"utf-8\"><title>Thank you</title>\
@@ -98,22 +102,30 @@ async fn list_letters(State(workshop): State<SharedWorkshop>) -> Json<Vec<Letter
     let letters = workshop.lock().unwrap().letters.clone();
     Json(letters)
 }
-async fn show_loaded_presents(State(workshop): State<SharedWorkshop>) -> Json<Vec<Present>> {
-    let (mut sleigh, children) = {
-        let workshop = workshop.lock().unwrap();
 
-        (workshop.sleigh.clone(), workshop.children.clone())
-    };
-    Json(sleigh.load_heaviest_first(&children))
+#[derive(Serialize)]
+pub struct ManifestResponse {
+    presents: Vec<String>,
+    left_behind: Vec<Present>,
 }
-//dto
-//#[derive(Debug, Serialize, Deserialize)]
-//struct ChildResponse {
-//    pub name: String,
-//    pub town: String,
-//    pub behaviour: Behaviour,
-//}
-//return child response here
+
+async fn manifest(State(workshop): State<SharedWorkshop>) -> Json<ManifestResponse> {
+    let (presents, left_behind) = workshop.lock().unwrap().manifest();
+    Json(ManifestResponse {
+        presents,
+        left_behind,
+    })
+}
+
+async fn show_loaded_presents(State(workshop): State<SharedWorkshop>) -> Json<Vec<Present>> {
+    let mut workshop = workshop.lock().unwrap();
+    let Workshop {
+        sleigh, children, ..
+    } = &mut *workshop;
+
+    Json(sleigh.load_sleigh(children))
+}
+
 async fn check(
     State(workshop): State<SharedWorkshop>,
     Path((town, name)): Path<(String, String)>,

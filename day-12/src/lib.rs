@@ -18,6 +18,8 @@ use serde::{Deserialize, Serialize};
 
 const SAMPLE_LETTERS: &str = include_str!("../data/letters.json");
 const NAUGHTY_LIST: &str = include_str!("../data/naughty_list.csv");
+const SANTA_REF: &str = include_str!("../data/santa_reference_book_of_addresses.csv");
+const CHIMNEYS: &str = include_str!("../data/chimney_record.csv");
 
 // --- Letter ----------------------------------------------------------------
 
@@ -130,7 +132,7 @@ pub fn get_naughty_map() -> HashMap<ChildKey, Behaviour> {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Hash)]
 pub struct Child {
-    // pub address: String,
+    pub address: String,
     pub age: u32,
     pub wish: Option<String>,
     pub behaviour: Behaviour,
@@ -251,6 +253,7 @@ pub fn match_gift(what: &str) -> Option<Gift> {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Present {
     pub what: Gift,
+    pub childkey: ChildKey,
     pub weight: u32,
     pub width: u32,
     pub paper: Paper,
@@ -275,21 +278,24 @@ impl fmt::Display for Paper {
     }
 }
 
+//addresses
 pub fn get_present_label(
     town: String,
     name: String,
     children: &HashMap<ChildKey, Child>,
 ) -> String {
-    wrap_a_gift(get_gift(town, name.clone(), children), &name).label
+    wrap_a_gift(get_gift(town.clone(), name.clone(), children), name, town).label
 }
 
-pub fn wrap_a_gift(gift: Gift, name: &str) -> Present {
+pub fn wrap_a_gift(gift: Gift, town: String, name: String) -> Present {
+    //address = "" or get_address
     Present {
         what: gift.clone(),
         weight: gift.weigth(),
         width: gift.width(),
         paper: gift.paper(),
-        label: gift.label(name),
+        label: gift.label(&name),
+        childkey: (name, town),
     }
 }
 
@@ -325,6 +331,10 @@ impl Sleigh {
         }
     }
 
+    pub fn total_presents(&self) -> usize {
+        self.presents.len()
+    }
+
     pub fn total_weight(&self) -> u32 {
         self.presents.iter().map(|p| p.weight).sum::<u32>()
     }
@@ -332,11 +342,12 @@ impl Sleigh {
         return self.presents.iter().map(|x| x.weight).sum::<u32>() + present.weight <= self.max_kg;
     }
 
-    pub fn load_heaviest_first(&mut self, children: &HashMap<ChildKey, Child>) -> Vec<Present> {
+    pub fn load_sleigh(&mut self, children: &HashMap<ChildKey, Child>) -> Vec<Present> {
         let presents = children.iter().fold(Vec::new(), |mut acc, (town_name, _)| {
             acc.push(wrap_a_gift(
                 get_gift(town_name.0.clone(), town_name.1.clone(), children),
-                &town_name.0,
+                town_name.0.clone(),
+                town_name.1.clone(),
             ));
             acc
         });
@@ -361,6 +372,9 @@ pub fn heaviest_first(presents: Vec<Present>) -> Vec<Present> {
     presents
 }
 
+// ---  Manifest -----------------------------------------------------------
+//fn adress_to_width() -> HashMap<String, String> {}
+
 // --- The Workshop -----------------------------------------------------------
 
 /// Everything the Workshop knows. The server keeps one of these in an
@@ -368,7 +382,9 @@ pub fn heaviest_first(presents: Vec<Present>) -> Vec<Present> {
 #[derive(Debug)]
 pub struct Workshop {
     pub letters: Vec<Letter>,
+    //pub addresses: HashMap<ChildKey, String>,
     //pub naughty_map: HashMap<String, HashMap<String, Behaviour>>,
+    pub chimneys: ChimneyRecord,
     pub children: HashMap<ChildKey, Child>,
     pub sleigh: Sleigh,
     // TODO: as you build the pipeline, add what the Workshop needs to
@@ -378,6 +394,7 @@ pub struct Workshop {
 
 fn get_children_info(lettters: &Vec<Letter>) -> HashMap<ChildKey, Child> {
     let naughty_map = get_naughty_map();
+    let addresses = get_address();
 
     lettters
         .iter()
@@ -385,6 +402,11 @@ fn get_children_info(lettters: &Vec<Letter>) -> HashMap<ChildKey, Child> {
             let child = Child {
                 age: l.age,
                 wish: l.wish.clone(),
+                address: addresses
+                    .get(&(l.town.clone(), l.name.clone()))
+                    .cloned()
+                    .unwrap_or("".to_string()),
+
                 behaviour: naughty_map
                     .get(&(l.town.clone(), l.name.clone()))
                     .cloned()
@@ -399,6 +421,37 @@ fn get_children_info(lettters: &Vec<Letter>) -> HashMap<ChildKey, Child> {
         })
 }
 
+pub fn get_address() -> HashMap<ChildKey, String> {
+    csv::Reader::from_reader(SANTA_REF.as_bytes())
+        .deserialize()
+        .map(|l| {
+            let (name, town, address): (String, String, String) =
+                l.expect("data/santa_reference_book_of_addresses.csv should be valid");
+
+            (town, name, address)
+        })
+        .fold(HashMap::new(), |mut addresses, (town, name, address)| {
+            addresses.entry((town, name)).or_insert(address);
+            addresses
+        })
+}
+pub type ChimneyRecord = HashMap<String, Option<u32>>;
+
+pub fn get_chimneys() -> ChimneyRecord {
+    load_chimneys().expect("should be ok")
+}
+
+pub fn load_chimneys() -> Result<ChimneyRecord, csv::Error> {
+    let mut chimneys = ChimneyRecord::new();
+
+    for l in csv::Reader::from_reader(CHIMNEYS.as_bytes()).deserialize() {
+        let (adr, size) = l?;
+        chimneys.insert(adr, size);
+    }
+
+    Ok(chimneys)
+}
+
 impl Workshop {
     /// Open the Workshop, with the letters that are already here.
     pub fn open() -> Workshop {
@@ -406,12 +459,44 @@ impl Workshop {
         Workshop {
             children: get_children_info(&letters),
             letters: letters,
+            chimneys: get_chimneys(),
             sleigh: Sleigh {
                 reindeer: "Clementine".to_string(),
                 max_kg: 140,
                 presents: Vec::new(),
             },
-            //naughty_map: get_naughty_map(),
+        }
+    }
+
+    pub fn update_children(&mut self) {
+        self.children = get_children_info(&self.letters)
+    }
+
+    pub fn manifest(&self) -> (Vec<String>, Vec<Present>) {
+        self.sleigh.presents.iter().fold(
+            (Vec::new(), Vec::new()),
+            |(mut manifest, mut left_behind), present| {
+                match (
+                    self.describe_present(present),
+                    self.children.get(&present.childkey),
+                ) {
+                    (Some(description), Some(child)) => {
+                        manifest.push(format!("Present for {} {}", child.address, description));
+                    }
+                    _ => left_behind.push(present.clone()),
+                }
+
+                (manifest, left_behind)
+            },
+        )
+    }
+
+    pub fn describe_present(&self, present: &Present) -> Option<String> {
+        let child = self.children.get(&present.childkey)?;
+
+        match self.chimneys.get(&child.address)? {
+            Some(w) if *w >= present.width => Some("will go through the chimney".to_string()),
+            _ => Some("will go throught the front door".to_string()),
         }
     }
 }
