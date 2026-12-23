@@ -339,30 +339,35 @@ impl Sleigh {
         self.presents.iter().map(|p| p.weight).sum::<u32>()
     }
     pub fn fits(&self, present: &Present) -> bool {
+        dbg!(self.presents.iter().map(|x| x.weight).sum::<u32>());
         return self.presents.iter().map(|x| x.weight).sum::<u32>() + present.weight <= self.max_kg;
     }
 
     pub fn load_sleigh(&mut self, children: &HashMap<ChildKey, Child>) -> Vec<Present> {
-        let presents = children.iter().fold(Vec::new(), |mut acc, (town_name, _)| {
-            acc.push(wrap_a_gift(
-                get_gift(town_name.0.clone(), town_name.1.clone(), children),
-                town_name.0.clone(),
-                town_name.1.clone(),
-            ));
-            acc
-        });
-
+        let presents = all_presents(children);
+        let mut i = 0;
         for p in heaviest_first(presents) {
             if self.fits(&p) {
+                dbg!(i);
                 self.presents.push(p);
                 continue;
             }
+            i += 1;
         }
 
         self.presents.clone()
     }
 }
-
+pub fn all_presents(children: &HashMap<ChildKey, Child>) -> Vec<Present> {
+    children.iter().fold(Vec::new(), |mut acc, (town_name, _)| {
+        acc.push(wrap_a_gift(
+            get_gift(town_name.0.clone(), town_name.1.clone(), children),
+            town_name.0.clone(),
+            town_name.1.clone(),
+        ));
+        acc
+    })
+}
 /// Sort the presents so the heaviest come first.
 ///
 /// Presents that weigh the same should stay in the order they were in.
@@ -515,8 +520,8 @@ impl Workshop {
         for ((town, name), child) in &self.children {
             let present = wrap_a_gift(
                 get_gift(town.to_string(), name.to_string(), &self.children),
-                name.to_string(),
                 town.to_string(),
+                name.to_string(),
             );
 
             let description = match self.manifest_present(&present) {
