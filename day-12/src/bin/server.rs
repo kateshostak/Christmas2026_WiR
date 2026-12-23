@@ -45,6 +45,7 @@ async fn main() {
         .route("/wrap/{town}/{name}", get(wrap))
         .route("/sleigh", get(show_loaded_presents))
         .route("/manifest", get(manifest))
+        .route("/overview", get(show_overview))
         // TODO: add your routes here.
         .with_state(workshop);
 
@@ -106,15 +107,20 @@ async fn list_letters(State(workshop): State<SharedWorkshop>) -> Json<Vec<Letter
 #[derive(Serialize)]
 pub struct ManifestResponse {
     presents: Vec<String>,
-    left_behind: Vec<Present>,
+    needs_checking: Vec<Present>,
 }
 
 async fn manifest(State(workshop): State<SharedWorkshop>) -> Json<ManifestResponse> {
-    let (presents, left_behind) = workshop.lock().unwrap().manifest();
+    let (presents, needs_checking) = workshop.lock().unwrap().manifest_sleigh();
     Json(ManifestResponse {
         presents,
-        left_behind,
+        needs_checking,
     })
+}
+
+async fn show_overview(State(workshop): State<SharedWorkshop>) -> Json<Vec<String>> {
+    let overview = workshop.lock().unwrap().overview();
+    Json(overview)
 }
 
 async fn show_loaded_presents(State(workshop): State<SharedWorkshop>) -> Json<Vec<Present>> {

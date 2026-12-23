@@ -472,37 +472,64 @@ impl Workshop {
         self.children = get_children_info(&self.letters)
     }
 
-    pub fn manifest(&self) -> (Vec<String>, Vec<Present>) {
+    pub fn manifest_sleigh(&self) -> (Vec<String>, Vec<Present>) {
         self.sleigh.presents.iter().fold(
             (Vec::new(), Vec::new()),
-            |(mut manifest, mut left_behind), present| {
-                match (
-                    self.describe_present(present),
-                    self.children.get(&present.childkey),
-                ) {
-                    (Some(description), Some(child)) => {
-                        manifest.push(format!("Present for {} {}", child.address, description));
+            |(mut manifest, mut needs_checking), present| {
+                match self.manifest_present(present) {
+                    Some(description) => {
+                        manifest.push(description);
                     }
-                    _ => left_behind.push(present.clone()),
+                    _ => needs_checking.push(present.clone()),
                 }
 
-                (manifest, left_behind)
+                (manifest, needs_checking)
             },
         )
     }
 
+    pub fn manifest_present(&self, present: &Present) -> Option<String> {
+        match (
+            self.describe_present(present),
+            self.children.get(&present.childkey),
+        ) {
+            (Some(description), Some(child)) => {
+                Some(format!("Present for {} {}", child.address, description))
+            }
+            _ => None,
+        }
+    }
+
     pub fn describe_present(&self, present: &Present) -> Option<String> {
-        dbg!(
-            &present.childkey,
-            &self
-                .children
-                .contains_key(&(present.childkey.1.clone(), present.childkey.0.clone()))
-        );
         let child = self.children.get(&present.childkey)?;
 
         match self.chimneys.get(&child.address)? {
             Some(w) if *w >= present.width => Some("will go through the chimney".to_string()),
             _ => Some("will go throught the front door".to_string()),
         }
+    }
+    // child, their town, their wish, their behaviour, their present, and how far it's got
+    pub fn overview(&self) -> Vec<String> {
+        let mut res = Vec::new();
+
+        for ((town, name), child) in &self.children {
+            let present = wrap_a_gift(
+                get_gift(town.to_string(), name.to_string(), &self.children),
+                name.to_string(),
+                town.to_string(),
+            );
+
+            let description = match self.manifest_present(&present) {
+                Some(d) => d,
+                _ => "will be delivered but the address needs checking!".to_string(),
+            };
+
+            res.push(format!(
+                "{} from {} acted {} this year and will get {} that {}",
+                name, town, child.behaviour, present.what, description
+            ));
+        }
+
+        res
     }
 }
