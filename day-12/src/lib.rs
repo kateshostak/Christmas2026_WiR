@@ -207,17 +207,18 @@ pub fn get_gift(town: String, name: String, children: &HashMap<ChildKey, Child>)
 pub fn chose_gift(beh: &Behaviour, age: u32, wish: &Option<String>) -> Gift {
     match beh {
         Behaviour::Naughty => match_age(age),
-        _ => match_wish(wish),
+        _ => match_wish(wish, age),
     }
 }
 
-pub fn match_wish(wish: &Option<String>) -> Gift {
+pub fn match_wish(wish: &Option<String>, age: u32) -> Gift {
     match wish {
         Some(what) => match match_gift(&what) {
             Some(g) => g,
-            None => Gift::Socks,
+            None => match_age(age),
         },
-        None => Gift::Socks,
+        //???
+        None => match_age(age),
     }
 }
 pub fn match_age(age: u32) -> Gift {
@@ -229,19 +230,20 @@ pub fn match_age(age: u32) -> Gift {
 }
 
 pub fn match_gift(what: &str) -> Option<Gift> {
-    if what.contains("teddy") {
+    //here case-insensetve!!
+    if what.to_lowercase().contains("teddy") {
         return Some(Gift::Teddy);
     };
-    if what.contains("book") {
+    if what.to_lowercase().contains("book") {
         return Some(Gift::Book);
     };
-    if what.contains("socks") {
+    if what.to_lowercase().contains("socks") {
         return Some(Gift::Socks);
     };
-    if what.contains("kite") {
+    if what.to_lowercase().contains("kite") {
         return Some(Gift::Kite);
     };
-    if what.contains("bike") {
+    if what.to_lowercase().contains("bike") {
         return Some(Gift::Bike);
     };
 
@@ -321,6 +323,10 @@ pub struct Sleigh {
     pub presents: Vec<Present>,
 }
 
+pub fn weight_presents(presents: &Vec<Present>) -> u32 {
+    presents.iter().map(|p| p.weight).sum::<u32>()
+}
+
 impl Sleigh {
     /// Get an empty sleigh ready for a reindeer. (Already written for you.)
     pub fn new(reindeer: &str, max_kg: u32) -> Sleigh {
@@ -339,20 +345,16 @@ impl Sleigh {
         self.presents.iter().map(|p| p.weight).sum::<u32>()
     }
     pub fn fits(&self, present: &Present) -> bool {
-        dbg!(self.presents.iter().map(|x| x.weight).sum::<u32>());
         return self.presents.iter().map(|x| x.weight).sum::<u32>() + present.weight <= self.max_kg;
     }
 
     pub fn load_sleigh(&mut self, children: &HashMap<ChildKey, Child>) -> Vec<Present> {
         let presents = all_presents(children);
-        let mut i = 0;
         for p in heaviest_first(presents) {
             if self.fits(&p) {
-                dbg!(i);
                 self.presents.push(p);
                 continue;
             }
-            i += 1;
         }
 
         self.presents.clone()
@@ -516,7 +518,6 @@ impl Workshop {
     // child, their town, their wish, their behaviour, their present, and how far it's got
     pub fn overview(&self) -> Vec<String> {
         let mut res = Vec::new();
-
         for ((town, name), child) in &self.children {
             let present = wrap_a_gift(
                 get_gift(town.to_string(), name.to_string(), &self.children),

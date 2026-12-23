@@ -12,7 +12,7 @@
 use clap::{Parser, Subcommand};
 use reqwest::Url;
 
-use day_12::{Child, Letter};
+use day_12::Letter;
 
 // clap reads this struct, and the `///` doc comments on it, and builds the
 // command line (and its `--help`) for you. Whatever you write in a `///`
@@ -36,7 +36,6 @@ enum Command {
     /// List every letter that's arrived.
     Letters,
     Check,
-    Naughty,
     // TODO: add your commands here. A variant with fields, like
     // `Check { name: String, town: String }`, takes arguments:
     // `workshop check Maya Leeds`.
@@ -83,22 +82,7 @@ async fn run(cli: Cli) -> Result<(), Box<dyn std::error::Error>> {
 
             println!("{res}");
         }
-        Command::Naughty => {
-            let naughty: Vec<Child> = client
-                .get(server.join("naughty")?)
-                .send()
-                .await?
-                .error_for_status()?
-                .json()
-                .await?;
 
-            for ch in naughty {
-                println!(
-                    "{} from {} was {} this year",
-                    ch.name, ch.town, ch.behaviour
-                );
-            }
-        }
         Command::Letters => {
             // Send `GET /letters`, check it worked, and read the JSON that
             // comes back into a `Vec<Letter>`.
