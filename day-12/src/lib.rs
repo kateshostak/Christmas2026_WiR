@@ -348,8 +348,12 @@ impl Sleigh {
         return self.presents.iter().map(|x| x.weight).sum::<u32>() + present.weight <= self.max_kg;
     }
 
-    pub fn load_sleigh(&mut self, children: &HashMap<ChildKey, Child>) -> Vec<Present> {
-        let presents = all_presents(children);
+    pub fn load_sleigh(
+        &mut self,
+        children: &HashMap<ChildKey, Child>,
+        letters: &Vec<Letter>,
+    ) -> Vec<Present> {
+        let presents = all_presents(children, letters);
         for p in heaviest_first(presents) {
             if self.fits(&p) {
                 self.presents.push(p);
@@ -360,15 +364,22 @@ impl Sleigh {
         self.presents.clone()
     }
 }
-pub fn all_presents(children: &HashMap<ChildKey, Child>) -> Vec<Present> {
-    children.iter().fold(Vec::new(), |mut acc, (town_name, _)| {
-        acc.push(wrap_a_gift(
-            get_gift(town_name.0.clone(), town_name.1.clone(), children),
-            town_name.0.clone(),
-            town_name.1.clone(),
-        ));
-        acc
-    })
+pub fn all_presents(children: &HashMap<ChildKey, Child>, letters: &Vec<Letter>) -> Vec<Present> {
+    let mut presents = Vec::new();
+    for l in letters {
+        match children.get(&(l.town.clone(), l.name.clone())) {
+            Some(ch) => {
+                presents.push(wrap_a_gift(
+                    get_gift(l.town.clone(), l.name.clone(), children),
+                    l.town.clone(),
+                    l.name.clone(),
+                ));
+            }
+            None => continue,
+        }
+    }
+
+    presents
 }
 /// Sort the presents so the heaviest come first.
 ///
@@ -389,8 +400,6 @@ pub fn heaviest_first(presents: Vec<Present>) -> Vec<Present> {
 #[derive(Debug)]
 pub struct Workshop {
     pub letters: Vec<Letter>,
-    //pub addresses: HashMap<ChildKey, String>,
-    //pub naughty_map: HashMap<String, HashMap<String, Behaviour>>,
     pub chimneys: ChimneyRecord,
     pub children: HashMap<ChildKey, Child>,
     pub sleigh: Sleigh,
@@ -398,7 +407,6 @@ pub struct Workshop {
     // remember. For example: the naughty list, the address book, the
     // chimney record, the wrapped presents, and what's on the sleigh.
 }
-
 fn get_children_info(lettters: &Vec<Letter>) -> HashMap<ChildKey, Child> {
     let naughty_map = get_naughty_map();
     let addresses = get_address();
@@ -479,7 +487,26 @@ impl Workshop {
         self.children = get_children_info(&self.letters)
     }
 
-    pub fn manifest_sleigh(&self) -> (Vec<String>, Vec<Present>) {
+    pub fn count_present_types(&self, what: Gift) -> usize {
+        self.sleigh
+            .presents
+            .iter()
+            .filter(|x| x.what == what)
+            .count()
+    }
+
+    fn count_present(&self) {
+        println!("{}", self.count_present_types(Gift::Bike));
+        println!("{}", self.count_present_types(Gift::Socks));
+        println!("{}", self.count_present_types(Gift::Book));
+        println!("{}", self.count_present_types(Gift::Teddy));
+        println!("{}", self.count_present_types(Gift::Kite));
+    }
+    pub fn manifest_sleigh(&mut self) -> (Vec<String>, Vec<Present>) {
+        self.sleigh.load_sleigh(&self.children, &self.letters);
+
+        // self.count_present();
+
         self.sleigh.presents.iter().fold(
             (Vec::new(), Vec::new()),
             |(mut manifest, mut needs_checking), present| {
@@ -511,8 +538,14 @@ impl Workshop {
         let child = self.children.get(&present.childkey)?;
 
         match self.chimneys.get(&child.address)? {
-            Some(w) if *w >= present.width => Some("will go through the chimney".to_string()),
-            _ => Some("will go throught the front door".to_string()),
+            Some(w) => {
+                if *w >= present.width {
+                    return Some("will go through the chimney".to_string());
+                } else {
+                    return Some("will go throught the front door".to_string());
+                }
+            }
+            _ => None,
         }
     }
     // child, their town, their wish, their behaviour, their present, and how far it's got

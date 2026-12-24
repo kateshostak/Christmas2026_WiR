@@ -126,10 +126,13 @@ async fn show_overview(State(workshop): State<SharedWorkshop>) -> Json<Vec<Strin
 async fn show_loaded_presents(State(workshop): State<SharedWorkshop>) -> Json<Vec<Present>> {
     let mut workshop = workshop.lock().unwrap();
     let Workshop {
-        sleigh, children, ..
+        sleigh,
+        children,
+        letters,
+        ..
     } = &mut *workshop;
 
-    Json(sleigh.load_sleigh(children))
+    Json(sleigh.load_sleigh(children, letters))
 }
 
 async fn check(
