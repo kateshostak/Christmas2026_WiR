@@ -9,14 +9,19 @@
 //! Then open http://127.0.0.1:7878 in your browser. Leave it running, and
 //! use the `workshop` tool in another terminal.
 
+use axum::http::StatusCode;
+
 use std::sync::{Arc, Mutex};
 
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::response::Html;
 use axum::routing::get;
 use axum::{Form, Json, Router};
 
-use day_12::{Letter, LetterForm, Workshop, escape_html};
+use day_12::{
+    Letter, LetterForm, ManifestResponse, Present, Workshop, escape_html, get_behaviour, get_gift,
+    get_present_label,
+};
 
 /// The Workshop, shared by every request. It's Day 11's tally board again:
 /// `Arc` so every request can have it, `Mutex` so they take turns.
@@ -35,6 +40,12 @@ async fn main() {
     let app = Router::new()
         .route("/", get(letter_form))
         .route("/letters", get(list_letters).post(send_letter))
+        .route("/check/{town}/{name}", get(check))
+        .route("/choose/{town}/{name}", get(choose_gift))
+        .route("/wrap/{town}/{name}", get(wrap))
+        .route("/load", get(show_loaded_presents))
+        .route("/manifest", get(manifest))
+        .route("/overview", get(show_overview))
         // TODO: add your routes here.
         .with_state(workshop);
 
@@ -73,7 +84,9 @@ async fn send_letter(
 
     // `lock` waits for our turn, like Day 11. The lock is given back at the
     // end of this line, so we never hold it for longer than we need to.
-    workshop.lock().unwrap().letters.push(letter);
+    let mut workshop = workshop.lock().unwrap();
+    workshop.letters.push(letter);
+    workshop.update_children();
 
     Html(format!(
         "<!doctype html><meta charset=\"utf-8\"><title>Thank you</title>\
@@ -89,4 +102,69 @@ async fn send_letter(
 async fn list_letters(State(workshop): State<SharedWorkshop>) -> Json<Vec<Letter>> {
     let letters = workshop.lock().unwrap().letters.clone();
     Json(letters)
+}
+
+async fn manifest(State(workshop): State<SharedWorkshop>) -> Json<ManifestResponse> {
+    let (presents_ok, presents_needs_checking) = workshop.lock().unwrap().manifest_sleigh();
+    Json(ManifestResponse {
+        presents_ok,
+        presents_needs_checking,
+    })
+}
+
+async fn show_overview(State(workshop): State<SharedWorkshop>) -> Json<Vec<String>> {
+    let overview = workshop.lock().unwrap().overview();
+    Json(overview)
+}
+
+async fn show_loaded_presents(State(workshop): State<SharedWorkshop>) -> Json<Vec<Present>> {
+    let mut workshop = workshop.lock().unwrap();
+    let Workshop {
+        sleigh,
+        children,
+        letters,
+        ..
+    } = &mut *workshop;
+
+    Json(sleigh.load_sleigh(children, letters))
+}
+
+async fn check(
+    State(workshop): State<SharedWorkshop>,
+    Path((town, name)): Path<(String, String)>,
+) -> Result<Json<String>, StatusCode> {
+    match get_behaviour(
+        town.clone(),
+        name.clone(),
+        &workshop.lock().unwrap().children,
+    ) {
+        Some(beh) => Ok(Json(format!(
+            "{} from {} was {} this year.",
+            town, name, beh
+        ))),
+        None => Err(StatusCode::NOT_FOUND),
+    }
+}
+
+async fn choose_gift(
+    State(workshop): State<SharedWorkshop>,
+    Path((town, name)): Path<(String, String)>,
+) -> Json<String> {
+    Json(format!(
+        "{} from {} will get a {} for Xmas this year.",
+        town.clone(),
+        name.clone(),
+        get_gift(town, name, &workshop.lock().unwrap().children),
+    ))
+}
+
+async fn wrap(
+    State(workshop): State<SharedWorkshop>,
+    Path((town, name)): Path<(String, String)>,
+) -> Json<String> {
+    Json(get_present_label(
+        town,
+        name,
+        &workshop.lock().unwrap().children,
+    ))
 }
