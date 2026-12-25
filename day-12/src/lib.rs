@@ -189,7 +189,7 @@ impl Gift {
     }
 
     fn tag(&self) -> String {
-        format!("{}, {}", self.to_string(), self.paper().to_string())
+        format!("{}, {}", self, self.paper())
     }
 
     pub fn label(&self, name: &str) -> String {
@@ -213,7 +213,7 @@ pub fn chose_gift(beh: &Behaviour, age: u32, wish: &Option<String>) -> Gift {
 
 pub fn match_wish(wish: &Option<String>, age: u32) -> Gift {
     match wish {
-        Some(what) => match match_gift(&what) {
+        Some(what) => match match_gift(what) {
             Some(g) => g,
             None => match_age(age),
         },
@@ -310,8 +310,6 @@ pub fn wrap_a_gift(gift: Gift, town: String, name: String) -> Present {
     }
 }
 
-///-------- XSS -----------------------------------
-
 /// Make text safe to put in a web page. Without this, a child called
 /// `<script>` could run code in the elves' browsers. Use it on anything a
 /// child typed before you put it in some HTML.
@@ -332,7 +330,7 @@ pub struct Sleigh {
     pub presents: Vec<Present>,
 }
 
-pub fn weight_presents(presents: &Vec<Present>) -> u32 {
+pub fn weight_presents(presents: &[Present]) -> u32 {
     presents.iter().map(|p| p.weight).sum::<u32>()
 }
 
@@ -354,7 +352,7 @@ impl Sleigh {
         self.presents.iter().map(|p| p.weight).sum::<u32>()
     }
     pub fn fits(&self, present: &Present) -> bool {
-        return self.presents.iter().map(|x| x.weight).sum::<u32>() + present.weight <= self.max_kg;
+        self.presents.iter().map(|x| x.weight).sum::<u32>() + present.weight <= self.max_kg
     }
 
     pub fn load_sleigh(
@@ -416,7 +414,7 @@ pub struct Workshop {
     // remember. For example: the naughty list, the address book, the
     // chimney record, the wrapped presents, and what's on the sleigh.
 }
-fn get_children_info(lettters: &Vec<Letter>) -> HashMap<ChildKey, Child> {
+fn get_children_info(lettters: &[Letter]) -> HashMap<ChildKey, Child> {
     let naughty_map = get_naughty_map();
     let addresses = get_address();
 
@@ -489,7 +487,7 @@ impl Workshop {
         let letters = sample_letters();
         Workshop {
             children: get_children_info(&letters),
-            letters: letters,
+            letters,
             chimneys: get_chimneys(),
             sleigh: Sleigh {
                 reindeer: "Clementine".to_string(),
@@ -527,7 +525,7 @@ impl Workshop {
         self.sleigh.presents.iter().fold(
             (Vec::new(), Vec::new()),
             |(mut manifest, mut needs_checking), present| {
-                match self.manifest_present(present) {
+                match self.describe_present(present) {
                     Some(description) => {
                         manifest.push(format!("{}, {}", present.label, description));
                     }
@@ -539,17 +537,10 @@ impl Workshop {
         )
     }
 
-    pub fn manifest_present(&self, present: &Present) -> Option<String> {
-        match self.describe_present(present) {
-            Some(description) => Some(description),
-            _ => None,
-        }
-    }
-
     pub fn describe_present(&self, present: &Present) -> Option<String> {
         let child = self.children.get(&present.childkey)?;
 
-        if child.address == "" {
+        if child.address.is_empty() {
             return None;
         };
 
@@ -580,7 +571,7 @@ impl Workshop {
                 name.to_string(),
             );
 
-            let description = match self.manifest_present(&present) {
+            let description = match self.describe_present(&present) {
                 Some(d) => d,
                 _ => "will be delivered but the address needs checking!".to_string(),
             };

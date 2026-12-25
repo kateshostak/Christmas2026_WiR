@@ -140,9 +140,7 @@ async fn check(
     ) {
         Some(beh) => Ok(Json(format!(
             "{} from {} was {} this year.",
-            town,
-            name,
-            beh.to_string()
+            town, name, beh
         ))),
         None => Err(StatusCode::NOT_FOUND),
     }
@@ -156,7 +154,7 @@ async fn choose_gift(
         "{} from {} will get a {} for Xmas this year.",
         town.clone(),
         name.clone(),
-        get_gift(town, name, &workshop.lock().unwrap().children).to_string(),
+        get_gift(town, name, &workshop.lock().unwrap().children),
     ))
 }
 
