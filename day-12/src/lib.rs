@@ -411,7 +411,7 @@ fn get_children_info(lettters: &Vec<Letter>) -> HashMap<ChildKey, Child> {
     let naughty_map = get_naughty_map();
     let addresses = get_address();
 
-    lettters
+    let tmp = lettters
         .iter()
         .map(|l| {
             let child = Child {
@@ -433,7 +433,10 @@ fn get_children_info(lettters: &Vec<Letter>) -> HashMap<ChildKey, Child> {
             children.entry(child_key).or_insert(child);
 
             children
-        })
+        });
+    dbg!(tmp.len());
+
+    tmp
 }
 
 pub fn get_address() -> HashMap<ChildKey, String> {
@@ -523,29 +526,33 @@ impl Workshop {
     }
 
     pub fn manifest_present(&self, present: &Present) -> Option<String> {
-        match (
-            self.describe_present(present),
-            self.children.get(&present.childkey),
-        ) {
-            (Some(description), Some(child)) => {
-                Some(format!("Present for {} {}", child.address, description))
-            }
+        match self.describe_present(present) {
+            Some(description) => Some(description),
             _ => None,
         }
+        //        match (
+        //            self.describe_present(present),
+        //            self.children.get(&present.childkey),
+        //        ) {
+        //            (Some(description), Some(child)) => {
+        //                Some(format!("Present for {} {}", child.address, description))
+        //            }
+        //            _ => None,
+        //        }
     }
 
     pub fn describe_present(&self, present: &Present) -> Option<String> {
         let child = self.children.get(&present.childkey)?;
 
         match self.chimneys.get(&child.address)? {
-            Some(w) => {
-                if *w >= present.width {
-                    return Some("will go through the chimney".to_string());
-                } else {
-                    return Some("will go throught the front door".to_string());
-                }
-            }
-            _ => None,
+            Some(w) if *w > present.width => Some(format!(
+                "Present for {} will go through the chimney",
+                child.address
+            )),
+            _ => Some(format!(
+                "Present for {} will go through the front door",
+                child.address
+            )),
         }
     }
     // child, their town, their wish, their behaviour, their present, and how far it's got
