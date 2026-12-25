@@ -544,11 +544,21 @@ impl Workshop {
     pub fn describe_present(&self, present: &Present) -> Option<String> {
         let child = self.children.get(&present.childkey)?;
 
-        match self.chimneys.get(&child.address)? {
-            Some(w) if *w > present.width => Some(format!(
-                "Present for {} will go through the chimney",
-                child.address
-            )),
+        if child.address == "" {
+            return None;
+        };
+
+        match self.chimneys.get(&child.address) {
+            Some(chim) => match *chim {
+                Some(w) if w > present.width => Some(format!(
+                    "Present for {} will go through the chimney",
+                    child.address
+                )),
+                _ => Some(format!(
+                    "Present for {} will go through the front door",
+                    child.address
+                )),
+            },
             _ => Some(format!(
                 "Present for {} will go through the front door",
                 child.address
