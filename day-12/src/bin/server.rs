@@ -10,7 +10,6 @@
 //! use the `workshop` tool in another terminal.
 
 use axum::http::StatusCode;
-use serde::Serialize;
 
 use std::sync::{Arc, Mutex};
 
@@ -20,7 +19,8 @@ use axum::routing::get;
 use axum::{Form, Json, Router};
 
 use day_12::{
-    Letter, LetterForm, Present, Workshop, escape_html, get_behaviour, get_gift, get_present_label,
+    Letter, LetterForm, ManifestResponse, Present, Workshop, escape_html, get_behaviour, get_gift,
+    get_present_label,
 };
 
 /// The Workshop, shared by every request. It's Day 11's tally board again:
@@ -43,7 +43,7 @@ async fn main() {
         .route("/check/{town}/{name}", get(check))
         .route("/choose/{town}/{name}", get(choose_gift))
         .route("/wrap/{town}/{name}", get(wrap))
-        .route("/sleigh", get(show_loaded_presents))
+        .route("/load", get(show_loaded_presents))
         .route("/manifest", get(manifest))
         .route("/overview", get(show_overview))
         // TODO: add your routes here.
@@ -104,17 +104,11 @@ async fn list_letters(State(workshop): State<SharedWorkshop>) -> Json<Vec<Letter
     Json(letters)
 }
 
-#[derive(Serialize)]
-pub struct ManifestResponse {
-    presents: Vec<String>,
-    needs_checking: Vec<Present>,
-}
-
 async fn manifest(State(workshop): State<SharedWorkshop>) -> Json<ManifestResponse> {
-    let (presents, needs_checking) = workshop.lock().unwrap().manifest_sleigh();
+    let (presents_ok, presents_needs_checking) = workshop.lock().unwrap().manifest_sleigh();
     Json(ManifestResponse {
-        presents,
-        needs_checking,
+        presents_ok,
+        presents_needs_checking,
     })
 }
 

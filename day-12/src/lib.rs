@@ -262,6 +262,16 @@ pub struct Present {
     pub label: String,
 }
 
+impl fmt::Display for Present {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(
+            f,
+            "For {} from {}. Type: {}, weight: {}, width: {}, paper: {}",
+            self.childkey.1, self.childkey.0, self.what, self.weight, self.width, self.paper
+        )
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Paper {
     Plain,
@@ -271,7 +281,6 @@ pub enum Paper {
 
 impl fmt::Display for Paper {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        // `write!` works like `format!`, but writes into `f`.
         match self {
             Paper::Plain => write!(f, "wrapped in plain paper"),
             Paper::Tissue => write!(f, "wrapped in tissue paper"),
@@ -286,7 +295,7 @@ pub fn get_present_label(
     name: String,
     children: &HashMap<ChildKey, Child>,
 ) -> String {
-    wrap_a_gift(get_gift(town.clone(), name.clone(), children), name, town).label
+    wrap_a_gift(get_gift(town.clone(), name.clone(), children), town, name).label
 }
 
 pub fn wrap_a_gift(gift: Gift, town: String, name: String) -> Present {
@@ -368,7 +377,7 @@ pub fn all_presents(children: &HashMap<ChildKey, Child>, letters: &Vec<Letter>) 
     let mut presents = Vec::new();
     for l in letters {
         match children.get(&(l.town.clone(), l.name.clone())) {
-            Some(ch) => {
+            Some(_ch) => {
                 presents.push(wrap_a_gift(
                     get_gift(l.town.clone(), l.name.clone(), children),
                     l.town.clone(),
@@ -469,7 +478,11 @@ pub fn load_chimneys() -> Result<ChimneyRecord, csv::Error> {
 
     Ok(chimneys)
 }
-
+#[derive(Serialize, Debug, Deserialize)]
+pub struct ManifestResponse {
+    pub presents_ok: Vec<String>,
+    pub presents_needs_checking: Vec<Present>,
+}
 impl Workshop {
     /// Open the Workshop, with the letters that are already here.
     pub fn open() -> Workshop {
@@ -498,13 +511,14 @@ impl Workshop {
             .count()
     }
 
-    fn count_present(&self) {
-        println!("{}", self.count_present_types(Gift::Bike));
-        println!("{}", self.count_present_types(Gift::Socks));
-        println!("{}", self.count_present_types(Gift::Book));
-        println!("{}", self.count_present_types(Gift::Teddy));
-        println!("{}", self.count_present_types(Gift::Kite));
-    }
+    // fn count_present(&self) {
+    //     println!("{}", self.count_present_types(Gift::Bike));
+    //     println!("{}", self.count_present_types(Gift::Socks));
+    //     println!("{}", self.count_present_types(Gift::Book));
+    //     println!("{}", self.count_present_types(Gift::Teddy));
+    //     println!("{}", self.count_present_types(Gift::Kite));
+    // }
+
     pub fn manifest_sleigh(&mut self) -> (Vec<String>, Vec<Present>) {
         self.sleigh.load_sleigh(&self.children, &self.letters);
 
@@ -515,7 +529,7 @@ impl Workshop {
             |(mut manifest, mut needs_checking), present| {
                 match self.manifest_present(present) {
                     Some(description) => {
-                        manifest.push(description);
+                        manifest.push(format!("{}, {}", present.label, description));
                     }
                     _ => needs_checking.push(present.clone()),
                 }
@@ -530,15 +544,6 @@ impl Workshop {
             Some(description) => Some(description),
             _ => None,
         }
-        //        match (
-        //            self.describe_present(present),
-        //            self.children.get(&present.childkey),
-        //        ) {
-        //            (Some(description), Some(child)) => {
-        //                Some(format!("Present for {} {}", child.address, description))
-        //            }
-        //            _ => None,
-        //        }
     }
 
     pub fn describe_present(&self, present: &Present) -> Option<String> {
@@ -551,16 +556,16 @@ impl Workshop {
         match self.chimneys.get(&child.address) {
             Some(chim) => match *chim {
                 Some(w) if w > present.width => Some(format!(
-                    "Present for {} will go through the chimney",
+                    "will be delivered through the chimney at {}",
                     child.address
                 )),
                 _ => Some(format!(
-                    "Present for {} will go through the front door",
+                    "will be delivered through the front door at {}",
                     child.address
                 )),
             },
             _ => Some(format!(
-                "Present for {} will go through the front door",
+                "will be delivered through the front door at {}",
                 child.address
             )),
         }
